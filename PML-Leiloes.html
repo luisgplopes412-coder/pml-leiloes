@@ -187,7 +187,13 @@
   .lb-box{background:#fff;border-radius:12px;width:min(960px,100%);display:grid;grid-template-columns:1.3fr 1fr;overflow:hidden}
   .lb-imgs{background:#0d1421;display:flex;flex-direction:column;min-height:380px;min-width:0}
   .lb-main{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:300px;min-width:0}
-  .lb-main img{max-width:100%;max-height:440px;object-fit:contain}
+  .lb-main img{max-width:100%;max-height:min(62vh,560px);object-fit:contain;cursor:zoom-in}
+  .lb-keys{font-size:11px;color:var(--muted)}
+  .lb-keys kbd{font-family:inherit;font-size:10.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#f6f8fa;color:var(--ink)}
+  .lb-saved{font-size:12px;color:var(--pos);margin-right:auto}
+  .lb-zoom{position:fixed;inset:0;background:rgba(5,8,14,.94);display:none;z-index:90;align-items:center;justify-content:center;cursor:zoom-out}
+  .lb-zoom.open{display:flex}
+  .lb-zoom img{max-width:96vw;max-height:94vh;object-fit:contain}
   .lb-main .noimg{color:#7a8595;font-size:13px}
   .lb-strip{display:flex;gap:6px;padding:8px;overflow-x:auto;background:#0a0f18;min-width:0}
   .lb-strip img{height:46px;width:46px;object-fit:cover;border-radius:5px;cursor:pointer;opacity:.55;border:2px solid transparent}
@@ -216,6 +222,32 @@
   .gal-act input[type=checkbox]{width:16px;height:16px;cursor:pointer;margin-right:2px}
   td.selcol,th.selcol{text-align:center;width:34px}
   td.selcol input,th.selcol input{width:15px;height:15px;cursor:pointer}
+  /* menus (Backup, Mais ações) */
+  .menu-wrap{position:relative;display:inline-block}
+  .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:270px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:none;z-index:40}
+  .menu.open{display:block}
+  .menu button{display:block;width:100%;text-align:left;background:#fff;border:none;border-radius:7px;padding:8px 10px;color:var(--ink);font-size:13px}
+  .menu button:hover:not(:disabled){background:#eef3f8}
+  .menu button:disabled{opacity:.45;cursor:default}
+  .menu button.danger{color:var(--neg)}
+  .menu button small{color:var(--muted);font-size:11px}
+  .menu-note{font-size:11.5px;color:var(--muted);padding:6px 10px 4px;border-top:1px solid var(--line);margin-top:4px}
+  .btn-ghost.late{border-color:#ffd27a;color:#ffe3a6}
+  /* filtros ativos */
+  .af-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+  .af-bar .blab{font-size:12px;color:var(--muted);font-weight:700}
+  /* aviso rápido (toast) */
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#1f2733;color:#fff;padding:10px 12px 10px 16px;border-radius:10px;box-shadow:0 8px 26px rgba(0,0,0,.3);display:flex;gap:14px;align-items:center;font-size:13px;z-index:100;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
+  .toast.open{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast button{background:transparent;color:#9fc6ff;border:1px solid rgba(159,198,255,.5);padding:4px 10px;font-weight:600;font-size:12px}
+  .toast button:hover{background:rgba(159,198,255,.12)}
+  /* contador na aba */
+  .tab-badge{display:inline-block;margin-left:6px;background:#f0b429;color:#3b2a00;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;line-height:17px}
+  /* borda do card conforme a nota */
+  .gal-card.nota1{border-color:#9fd4b4;box-shadow:0 0 0 2px #9fd4b4 inset}
+  .gal-card.nota2{border-color:#e8c97a;box-shadow:0 0 0 2px #e8c97a inset}
+  .gal-card.nota3{border-color:#cfd5dc;box-shadow:0 0 0 2px #cfd5dc inset}
+  @media(max-width:980px){ header.app{flex-wrap:wrap} header.app .spacer{display:none} }
 </style>
 </head>
 <body>
@@ -223,20 +255,32 @@
   <h1>PML Leilões</h1>
   <nav class="tabs">
     <button class="tab active" id="tabApto">Apartamentos · Pipeline</button>
-    <button class="tab" id="tabRfb">Leilões RFB · Screening</button>
+    <button class="tab" id="tabRfb">Leilões RFB · Screening<span class="tab-badge" id="tabRfbBadge" style="display:none"></span></button>
   </nav>
   <div class="spacer"></div>
   <div class="hdr-actions" id="aptoActions">
-    <button class="btn-ghost" id="btnImport">Importar</button>
-    <button class="btn-ghost" id="btnExport">Exportar</button>
+    <div class="menu-wrap">
+      <button class="btn-ghost" id="aptoBackupBtn">Backup ▾</button>
+      <div class="menu" id="aptoBackupMenu">
+        <button id="btnExport">💾 Salvar cópia de segurança</button>
+        <button id="btnImport">♻ Restaurar uma cópia <small>(substitui os dados atuais)</small></button>
+        <div class="menu-note" id="aptoBackupNote"></div>
+      </div>
+    </div>
     <button class="btn-primary" id="btnNew">+ Nova oportunidade</button>
     <input type="file" id="fileImport" accept="application/json" style="display:none">
   </div>
   <div class="hdr-actions" id="rfbActions" style="display:none">
-    <button class="btn-ghost" id="rfbBtnImportLotes">⬇ Importar lotes</button>
-    <button class="btn-ghost" id="rfbBtnImport">Importar backup</button>
-    <button class="btn-ghost" id="rfbBtnExport">Exportar</button>
-    <button class="btn-primary" id="rfbBtnNew">+ Novo lote</button>
+    <button class="btn-ghost" id="rfbBtnNew">+ Lote manual</button>
+    <div class="menu-wrap">
+      <button class="btn-ghost" id="rfbBackupBtn">Backup ▾</button>
+      <div class="menu" id="rfbBackupMenu">
+        <button id="rfbBtnExport">💾 Salvar cópia de segurança</button>
+        <button id="rfbBtnImport">♻ Restaurar uma cópia <small>(substitui os dados atuais)</small></button>
+        <div class="menu-note" id="rfbBackupNote"></div>
+      </div>
+    </div>
+    <button class="btn-primary" id="rfbBtnImportLotes">⬇ Importar lotes da extensão</button>
     <input type="file" id="rfbFileImport" accept="application/json" style="display:none">
     <input type="file" id="rfbLotesImport" accept="application/json" style="display:none">
   </div>
@@ -276,6 +320,7 @@
         <button class="seg-btn" id="rfbViewGaleria">Galeria</button>
       </div>
     </div>
+    <div class="af-bar" id="rfbActiveBar" style="display:none"></div>
     <div id="rfbTableView">
       <div class="tablewrap">
         <table id="rfbGrid">
@@ -446,6 +491,7 @@
         <div class="field">
           <label>Atratividade</label>
           <select id="r_atrat">
+            <option value="">— sem nota</option>
             <option value="1">1 — mais atrativo</option>
             <option value="2">2</option>
             <option value="3">3 — menos atrativo</option>
@@ -510,6 +556,7 @@
       <a class="iconbtn" id="lbLink" target="_blank" rel="noopener noreferrer" style="align-self:flex-start;font-weight:600">🔗 Abrir no portal</a>
       <div class="lb-desc" id="lbDesc"></div>
       <div class="lb-quick" id="lbQuick"></div>
+      <div class="lb-keys">Atalhos: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> nota · <kbd>D</kbd> descartar · <kbd>P</kbd> proposta · <kbd>←</kbd> <kbd>→</kbd> outro lote · <kbd>Esc</kbd> fechar</div>
       <label class="lb-row"><b>Atratividade</b></label>
       <select id="lbAtr">
         <option value="">—</option>
@@ -533,12 +580,16 @@
       <label class="lb-row"><b>Observações</b></label>
       <textarea id="lbObs" placeholder="Notas de underwriting..."></textarea>
       <div class="lb-foot">
-        <button class="btn-cancel" id="lbClose">Fechar</button>
-        <button class="btn-save" id="lbSave">Salvar</button>
+        <span class="lb-saved" id="lbSaved"></span>
+        <button class="btn-save" id="lbClose">Fechar</button>
       </div>
     </div>
   </div>
 </div>
+<div class="lb-zoom" id="lbZoom" title="Clique para fechar"><img id="lbZoomImg" alt=""></div>
+
+<!-- Aviso rápido no rodapé (com "Desfazer") -->
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
 
 <script>
 "use strict";
@@ -627,6 +678,7 @@ function load(){
   if(!Array.isArray(records)) records = [];
 }
 function save(){
+  updateBackupUI();
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
   catch(e){ alert("Não consegui salvar no navegador: "+e.message); }
 }
@@ -947,10 +999,10 @@ function saveForm(){
   save(); refresh(); closeModal();
 }
 function removeRec(id){
-  const r=records.find(x=>x._id===id);
-  if(!confirm("Excluir \""+(r&&r.nome||"esta oportunidade")+"\"? Esta ação não pode ser desfeita.")) return;
-  records = records.filter(x=>x._id!==id);
-  save(); refresh();
+  const i=records.findIndex(x=>x._id===id); if(i<0) return;
+  const r=records[i];
+  records.splice(i,1); save(); refresh();
+  showToast("Oportunidade excluída.", ()=>{ records.splice(Math.min(i,records.length),0,r); save(); refresh(); });
 }
 
 /* ---------- export / import ---------- */
@@ -958,9 +1010,10 @@ function exportJSON(){
   const blob = new Blob([JSON.stringify(records,null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download="pml-leiloes-backup.json";
+  a.download="pml-apartamentos-backup-"+hojeISO()+".json";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  bkMark("apto"); showToast("Cópia de segurança salva na pasta Downloads.");
 }
 function importJSON(file){
   const reader=new FileReader();
@@ -1111,6 +1164,7 @@ async function rfbInit(){
   if(mig) rfbSave();
 }
 function rfbSave(){
+  rfbUpdateTabBadge(); updateBackupUI();
   if(rfbDB){ rfbSaveIDB().then(ok=>{ if(ok){ try{ localStorage.removeItem(RFB_KEY); }catch(e){} } }); return; }
   try{ localStorage.setItem(RFB_KEY, JSON.stringify(rfbRecords)); }
   catch(e){ alert("Não consegui salvar (RFB): "+e.message); }
@@ -1206,7 +1260,7 @@ function rfbBuildHead(){
   filt.appendChild(document.createElement("th"));   // 📅 (sem filtro)
   const clearTh=document.createElement("th");
   const clr=document.createElement("button"); clr.className="iconbtn"; clr.textContent="Limpar filtros";
-  clr.onclick=()=>{ rfbFilters={}; rfbRefresh(); };
+  clr.onclick=()=>{ rfbFilters={}; rfbSelEditais.clear(); rfbRefresh(); };
   clearTh.appendChild(clr); filt.appendChild(clearTh);
 }
 
@@ -1308,6 +1362,7 @@ function rfbRender(){
 
   rfbUpdateRadar();
   rfbBuildBulkBar();
+  rfbBuildActiveBar();
 }
 
 function rfbUpdateRadar(){
@@ -1441,20 +1496,20 @@ function rfbOpenModal(id){
     const r=rfbRecords.find(x=>x._id===rfbEditingId); if(!r) return;
     $("rfbModalTitle").textContent="Editar lote";
     $("r_link").value=r.link||""; $("r_lote").value=r.lote||""; $("r_unidade").value=r.unidade||"";
-    $("r_categoria").value=r.categoria||RFB_CATS[0]; $("r_atrat").value=r.atratividade||"1"; $("r_decisao").value=r.decisao||RFB_DECISOES[0];
+    $("r_categoria").value=r.categoria||RFB_CATS[0]; $("r_atrat").value=r.atratividade||""; $("r_decisao").value=r.decisao||RFB_DECISOES[0];
     $("r_prazo").value=r.prazo||""; $("r_sessao").value=r.sessao||"";
     $("r_lance").value=r.lanceMin??""; $("r_revenda").value=r.revenda??"";
     $("r_icms").value=r.icmsPct??""; $("r_retirada").value=r.retirada??""; $("r_obs").value=r.obs||"";
   } else {
     $("rfbModalTitle").textContent="Novo lote";
     ["r_link","r_lote","r_unidade","r_prazo","r_sessao","r_lance","r_revenda","r_icms","r_retirada","r_obs"].forEach(i=>$(i).value="");
-    $("r_categoria").value=RFB_CATS[0]; $("r_atrat").value="1"; $("r_decisao").value=RFB_DECISOES[0];
+    $("r_categoria").value=RFB_CATS[0]; $("r_atrat").value=""; $("r_decisao").value=RFB_DECISOES[0];
   }
   rfbUpdatePreview();
   $("rfbOverlay").classList.add("open");
   $("r_lote").focus();
 }
-function rfbCloseModal(){ $("rfbOverlay").classList.remove("open"); rfbEditingId=null; }
+function rfbCloseModal(){ $("rfbOverlay").classList.remove("open"); rfbEditingId=null; if(document.activeElement) document.activeElement.blur(); }
 function rfbSaveForm(){
   const data=rfbRecFromForm();
   if(!data.lote){ alert("Preencha o Lote / título."); return; }
@@ -1463,14 +1518,16 @@ function rfbSaveForm(){
   rfbSave(); rfbRefresh(); rfbCloseModal();
 }
 function rfbRemove(id){
-  const r=rfbRecords.find(x=>x._id===id);
-  if(!confirm("Excluir \""+(r&&r.lote||"este lote")+"\"?")) return;
-  rfbRecords=rfbRecords.filter(x=>x._id!==id); rfbSave(); rfbBuildEditalMenu(); rfbRefresh();
+  const i=rfbRecords.findIndex(x=>x._id===id); if(i<0) return;
+  const r=rfbRecords[i];
+  rfbRecords.splice(i,1); rfbSel.delete(id); rfbSave(); rfbRefresh();
+  showToast("Lote excluído.", ()=>{ rfbRecords.splice(Math.min(i,rfbRecords.length),0,r); rfbSave(); rfbRefresh(); });
 }
 function rfbExport(){
   const blob=new Blob([JSON.stringify(rfbRecords,null,2)],{type:"application/json"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="pml-rfb-backup.json";
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="pml-rfb-backup-"+hojeISO()+".json";
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  bkMark("rfb"); showToast("Cópia de segurança salva na pasta Downloads.");
 }
 function rfbImport(file){
   const reader=new FileReader();
@@ -1523,6 +1580,36 @@ function galEditalOptions(){
   return [...m.entries()].sort((a,b)=>a[1].label.localeCompare(b[1].label,"pt-BR"));
 }
 
+/* ----- filtros ativos: etiquetas visíveis (com ×) acima da tabela/galeria ----- */
+function rfbAfterFilterChange(){ if(rfbCurrentView==="galeria"){ rfbBuildGalFilters(); rfbGalRender(); } else rfbRefresh(); }
+function rfbClearAllFilters(){
+  rfbSelEditais.clear(); rfbFilters={};
+  Object.assign(galState,{categoria:"",unidade:"",decisao:"",atratividade:"",search:"",foto:"",soProposta:false});
+  rfbAfterFilterChange();
+}
+function rfbBuildActiveBar(){
+  const bar=$("rfbActiveBar"); if(!bar) return; bar.textContent="";
+  const chips=[];
+  if(rfbSelEditais.size){
+    const opts=new Map(galEditalOptions());
+    rfbSelEditais.forEach(k=>chips.push(["Edital: "+((opts.get(k)||{}).label||k), ()=>rfbSelEditais.delete(k)]));
+  }
+  if(rfbCurrentView==="galeria"){
+    [["categoria","Categoria"],["unidade","Unidade"],["atratividade","Nota"],["decisao","Decisão"]]
+      .forEach(([k,l])=>{ if(galState[k]) chips.push([l+": "+galState[k], ()=>{ galState[k]=""; }]); });
+    if(galState.foto) chips.push([galState.foto==="com"?"Com foto":"Sem foto", ()=>{ galState.foto=""; }]);
+    if(galState.search) chips.push(["Busca: “"+galState.search+"”", ()=>{ galState.search=""; }]);
+    if(galState.soProposta) chips.push(["Só com proposta", ()=>{ galState.soProposta=false; }]);
+  } else {
+    RFB_COLS.forEach(col=>{ const f=rfbFilters[col.key]; if(f) chips.push([col.label+": "+f, ()=>{ delete rfbFilters[col.key]; }]); });
+  }
+  if(!chips.length){ bar.style.display="none"; return; }
+  bar.style.display="flex";
+  const lab=document.createElement("span"); lab.className="blab"; lab.textContent="Filtros ativos:"; bar.appendChild(lab);
+  chips.forEach(([t,fn])=>{ const b=mkChip(t+"  ×", ()=>{ fn(); rfbAfterFilterChange(); }); b.classList.add("on"); b.title="Remover este filtro"; bar.appendChild(b); });
+  if(chips.length>1) bar.appendChild(mkChip("Limpar todos", rfbClearAllFilters));
+}
+
 /* ----- seleção múltipla + ações em lote (tabela e galeria) ----- */
 let rfbSel = new Set();
 function rfbActiveFiltered(){ return rfbCurrentView==="galeria" ? galFiltered() : rfbFilteredSorted(); }
@@ -1533,31 +1620,88 @@ function rfbBuildBulkBar(){
   if(rfbRecords.length===0){ bar.style.display="none"; return; }
   bar.style.display="flex";
   const filtered=rfbActiveFiltered(), M=filtered.length, N=rfbSel.size;
-  const lab=document.createElement("span"); lab.className="blab"; lab.textContent="Seleção:"; bar.appendChild(lab);
-  bar.appendChild(mkChip("Selecionar filtrados ("+M+")", ()=>{ filtered.forEach(r=>rfbSel.add(r._id)); rfbRerenderAll(); }));
-  if(rfbCurrentView==="galeria"){ const h=document.createElement("span"); h.style.cssText="font-size:11px;color:var(--muted)"; h.textContent="ou Ctrl/Shift+clique nos cards"; bar.appendChild(h); }
+  const lab=document.createElement("span"); lab.className="blab"; lab.textContent=N?(N+" selecionado"+(N!==1?"s":"")+":"):"Seleção:"; bar.appendChild(lab);
   if(N){
-    bar.appendChild(mkChip("✖ Limpar seleção ("+N+")", ()=>{ rfbSel.clear(); rfbRerenderAll(); }));
-    const nl=document.createElement("span"); nl.className="blab"; nl.textContent="Nota:"; bar.appendChild(nl);
+    const nl=document.createElement("span"); nl.className="blab"; nl.style.fontWeight="400"; nl.textContent="dar nota"; bar.appendChild(nl);
     [1,2,3].forEach(n=> bar.appendChild(mkChip(String(n), ()=>{ rfbSel.forEach(id=>{ const r=rfbRecords.find(x=>x._id===id); if(r) r.atratividade=String(n); }); rfbSave(); rfbRerenderAll(); })));
-    const dsel=mkChip("✕ Descartar selecionados ("+N+")", ()=>{ if(confirm("Descartar "+N+" lote(s) selecionado(s)?")){ rfbSel.forEach(id=>{ const r=rfbRecords.find(x=>x._id===id); if(r) r.decisao="Descartado"; }); rfbSel.clear(); rfbSave(); rfbRerenderAll(); } });
+    const dsel=mkChip("✕ Descartar", ()=>rfbDiscardIds([...rfbSel]));
     dsel.style.color="var(--neg)"; bar.appendChild(dsel);
+    bar.appendChild(mkChip("Limpar seleção", ()=>{ rfbSel.clear(); rfbRerenderAll(); }));
+  } else {
+    bar.appendChild(mkChip("Selecionar filtrados ("+M+")", ()=>{ filtered.forEach(r=>rfbSel.add(r._id)); rfbRerenderAll(); }));
+    const h=document.createElement("span"); h.style.cssText="font-size:11px;color:var(--muted)";
+    h.textContent = rfbCurrentView==="galeria" ? "ou marque a caixinha / Ctrl+clique / Shift+clique nos cards" : "ou marque as caixinhas na 1ª coluna";
+    bar.appendChild(h);
   }
   const spacer=document.createElement("span"); spacer.style.flex="1"; bar.appendChild(spacer);
-  const dfilt=mkChip("🗑 Descartar os "+M+" filtrados", ()=>{ if(M && confirm("Descartar TODOS os "+M+" lotes filtrados?\n(dá para reativar depois)")){ filtered.forEach(r=>{ r.decisao="Descartado"; }); rfbSel.clear(); rfbSave(); rfbRerenderAll(); } });
-  dfilt.style.color="var(--neg)"; dfilt.disabled = !M; bar.appendChild(dfilt);
+  // ações em massa ficam guardadas em "Mais ações", longe do clique acidental
   const enc=rfbRecords.filter(r=>{ const d=diasAte(r.prazo); return d!=null && d<0 && r.decisao!=="Proposta feita" && r.decisao!=="Arrematado"; });
-  if(enc.length){
-    const be=mkChip("🗑 Excluir encerrados ("+enc.length+")", ()=>{
-      if(confirm("EXCLUIR de vez "+enc.length+" lote(s) encerrado(s) (prazo de propostas vencido)?\nRemove os registros do app — não dá para reativar.\n(Os com proposta feita / arrematados são mantidos.)")){
-        const ids=new Set(enc.map(r=>r._id));
-        rfbRecords=rfbRecords.filter(r=>!ids.has(r._id));
-        rfbSel.clear(); rfbSave(); rfbBuildEditalMenu(); rfbRerenderAll();
-      }
-    });
-    be.style.color="var(--neg)"; be.title="Remove permanentemente os lotes com prazo vencido (menos os com proposta/arrematados)";
-    bar.appendChild(be);
-  }
+  const wrap=document.createElement("div"); wrap.className="menu-wrap";
+  const mb=mkChip("Mais ações ▾", null); const menu=document.createElement("div"); menu.className="menu";
+  const it1=document.createElement("button"); it1.className="danger"; it1.textContent="✕ Descartar todos os "+M+" filtrados"; it1.disabled=!M;
+  it1.onclick=()=>{ closeMenus(); rfbDiscardIds(filtered.map(r=>r._id)); };
+  const it2=document.createElement("button"); it2.className="danger"; it2.textContent="🗑 Excluir encerrados ("+enc.length+")"; it2.disabled=!enc.length;
+  it2.title="Remove do app os lotes com prazo de propostas vencido (menos os com proposta feita / arrematados)";
+  it2.onclick=()=>{
+    closeMenus();
+    if(!confirm("Excluir "+enc.length+" lote(s) com prazo de propostas vencido?\n(Os com proposta feita / arrematados são mantidos.)")) return;
+    const antes=rfbRecords.slice(), ids=new Set(enc.map(r=>r._id));
+    rfbRecords=rfbRecords.filter(r=>!ids.has(r._id));
+    rfbSel.clear(); rfbSave(); rfbRerenderAll();
+    showToast(enc.length+" lote(s) encerrado(s) excluído(s).", ()=>{ rfbRecords=antes; rfbSave(); rfbRerenderAll(); });
+  };
+  menu.appendChild(it1); menu.appendChild(it2);
+  wireMenuEl(mb, menu);
+  wrap.appendChild(mb); wrap.appendChild(menu); bar.appendChild(wrap);
+}
+// descarta vários lotes de uma vez, com opção de desfazer
+function rfbDiscardIds(ids){
+  if(!ids.length) return;
+  const antes=new Map();
+  ids.forEach(id=>{ const r=rfbRecords.find(x=>x._id===id); if(r){ antes.set(id,r.decisao); r.decisao="Descartado"; } });
+  rfbSel.clear(); rfbSave(); rfbRerenderAll();
+  showToast(antes.size+" lote(s) descartado(s).", ()=>{
+    antes.forEach((d,id)=>{ const r=rfbRecords.find(x=>x._id===id); if(r) r.decisao=d; });
+    rfbSave(); rfbRerenderAll();
+  });
+}
+
+/* ----- menus, aviso rápido (toast) e lembrete de backup ----- */
+function closeMenus(){ document.querySelectorAll(".menu.open").forEach(m=>m.classList.remove("open")); }
+function wireMenuEl(btn, menu, onOpen){
+  btn.onclick=e=>{ e.stopPropagation(); const was=menu.classList.contains("open"); closeMenus(); if(!was){ if(onOpen) onOpen(); menu.classList.add("open"); } };
+  menu.addEventListener("click", e=>{ e.stopPropagation(); if(e.target.closest("button")) closeMenus(); });
+}
+let toastTimer=null, toastUndoFn=null;
+function showToast(msg, undoFn){
+  $("toastMsg").textContent=msg; toastUndoFn=undoFn||null;
+  $("toastUndo").style.display=undoFn?"":"none";
+  $("toast").classList.add("open");
+  clearTimeout(toastTimer); toastTimer=setTimeout(hideToast, undoFn?9000:4500);
+}
+function hideToast(){ $("toast").classList.remove("open"); toastUndoFn=null; }
+const BK_KEY="pml_backup_v1";
+function bkGet(){ try{ return JSON.parse(localStorage.getItem(BK_KEY))||{}; }catch(e){ return {}; } }
+function bkMark(which){ const o=bkGet(); o[which]=Date.now(); try{ localStorage.setItem(BK_KEY, JSON.stringify(o)); }catch(e){} updateBackupUI(); }
+function hojeISO(){ const d=new Date(), p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function updateBackupUI(){
+  const bk=bkGet();
+  [["apto",records.length,"aptoBackupBtn","aptoBackupNote"],["rfb",rfbRecords.length,"rfbBackupBtn","rfbBackupNote"]].forEach(([k,n,btnId,noteId])=>{
+    const ts=bk[k], dias=ts?Math.floor((Date.now()-ts)/86400000):null;
+    $(noteId).textContent = ts ? ("Última cópia: "+new Date(ts).toLocaleDateString("pt-BR")+(dias>0?(" (há "+dias+" dia"+(dias!==1?"s":"")+")"):" (hoje)"))
+                               : "Nenhuma cópia feita ainda. Seus dados ficam só neste navegador.";
+    const late = n>0 && (dias==null || dias>=7);
+    const btn=$(btnId);
+    btn.textContent = late ? "Backup ● ▾" : "Backup ▾";
+    btn.title = late ? "Faz tempo que você não salva uma cópia de segurança destes dados" : "Salvar ou restaurar uma cópia de segurança";
+    btn.classList.toggle("late", late);
+  });
+}
+function rfbUpdateTabBadge(){
+  const n=rfbRecords.filter(r=>{ if(r.decisao==="Descartado"||r.decisao==="Arrematado") return false; const d=diasAte(r.prazo); return d!=null && d>=0 && d<=7; }).length;
+  const b=$("tabRfbBadge"); if(!b) return;
+  b.style.display = n ? "" : "none"; b.textContent = n ? ("⏰ "+n) : "";
+  b.title = n ? (n+" lote(s) com prazo de propostas nos próximos 7 dias") : "";
 }
 
 function rfbImportLotes(file){
@@ -1584,8 +1728,8 @@ function rfbImportLotes(file){
         else { rfbRecords.push(Object.assign({ _id:id, decisao:"A avaliar", atratividade:"" }, campos)); novos++; }
       });
       rfbSave(); rfbBuildEditalMenu();
-      if(rfbCurrentView==="galeria"){ rfbBuildGalFilters(); rfbGalRender(); } else rfbRefresh();
-      alert("Importado: "+novos+" novos, "+atualizados+" atualizados.\nVeja na aba Galeria.");
+      rfbShowView("galeria");
+      showToast("Importado: "+novos+" novo"+(novos!==1?"s":"")+", "+atualizados+" atualizado"+(atualizados!==1?"s":"")+".");
     }catch(e){ alert("Falha ao importar lotes: "+e.message); }
   };
   reader.readAsText(file);
@@ -1721,7 +1865,7 @@ function galCard(r,idx){
   if(rfbSel.has(r._id)) card.classList.add("selected");
   if(r.decisao==="Descartado") card.classList.add("dec-descartado");
   else if(r.decisao==="Proposta feita") card.classList.add("prop");
-  else if(r.atratividade) card.classList.add("dec-interessante");
+  else if(["1","2","3"].includes(String(r.atratividade))) card.classList.add("nota"+r.atratividade);
   card.appendChild(galThumb(r));
   const body=document.createElement("div"); body.className="gal-body";
   const tp=document.createElement("div"); tp.className="gal-tipo"; tp.textContent=r.categoria||"—"; body.appendChild(tp);
@@ -1760,7 +1904,7 @@ function galCard(r,idx){
   card.onclick=(e)=>{
     if(e.ctrlKey||e.metaKey){ e.preventDefault(); if(rfbSel.has(r._id)) rfbSel.delete(r._id); else rfbSel.add(r._id); const on=rfbSel.has(r._id); card.classList.toggle("selected", on); selcb.checked=on; galLastIdx=idx; rfbBuildBulkBar(); }
     else if(e.shiftKey){ e.preventDefault(); galSelectRange(idx); }
-    else lbOpen(r._id);
+    else lbOpen(r._id, galRenderedRows.slice());
   };
   return card;
 }
@@ -1776,6 +1920,7 @@ function rfbGalRender(){
   grid.textContent="";
   const rows=galFiltered();
   const cnt=document.getElementById("galCount"); if(cnt) cnt.textContent=rows.length+" lote"+(rows.length!==1?"s":"");
+  rfbBuildActiveBar(); rfbUpdateRadar(); rfbBuildBulkBar();
   if(rfbRecords.length===0){ empty.style.display="block"; empty.textContent="Nenhum lote ainda. Use ⬇ Importar lotes (arquivo da extensão) ou + Novo lote."; return; }
   if(rows.length===0){ empty.style.display="block"; empty.textContent="Nenhum lote para os filtros."; return; }
   empty.style.display="none";
@@ -1785,7 +1930,11 @@ function rfbGalRender(){
   fitGalGrid();
 }
 function galFlagAtr(r,n){ r.atratividade=(String(r.atratividade)===String(n))?"":String(n); rfbSave(); rfbGalRender(); }
-function galFlagDec(r,d){ r.decisao=(r.decisao===d)?"A avaliar":d; rfbSave(); rfbGalRender(); }
+function galFlagDec(r,d){
+  const antes=r.decisao;
+  r.decisao=(r.decisao===d)?"A avaliar":d; rfbSave(); rfbGalRender();
+  if(r.decisao==="Descartado") showToast("Lote descartado.", ()=>{ r.decisao=antes; rfbSave(); rfbRerenderAll(); });
+}
 
 /* ----- lightbox / ficha ----- */
 function lbFillDec(){ const sel=$("lbDec"); sel.textContent=""; RFB_DECISOES.forEach(v=>{ const o=document.createElement("option"); o.value=v; o.textContent=v; sel.appendChild(o); }); }
@@ -1814,27 +1963,62 @@ function lbRenderItens(r){
     box.appendChild(row);
   });
 }
+/* salvamento automático da ficha: tudo o que é digitado/escolhido vai direto para o lote */
+let lbDirty=false, lbSaveTimer=null;
+function lbRec(){ return rfbRecords.find(x=>x._id===lbState.id); }
+function lbStatus(t){ const el=$("lbSaved"); if(el) el.textContent=t; }
+function lbApplyFields(){
+  const r=lbRec(); if(!r) return;
+  r.atratividade=$("lbAtr").value; r.decisao=$("lbDec").value; r.obs=$("lbObs").value;
+  r.minhaProposta=$("lbProp").value; r.participacao=$("lbPart").value; r.sessaoHora=$("lbHora").value;
+  lbDirty=true;
+}
+function lbAutoSave(now){
+  lbApplyFields(); lbStatus("salvando…");
+  clearTimeout(lbSaveTimer);
+  const go=()=>{ lbSaveTimer=null; rfbSave(); lbStatus("✓ salvo automaticamente"); };
+  if(now) go(); else lbSaveTimer=setTimeout(go,500);
+}
+function lbFlush(){ if(lbSaveTimer){ clearTimeout(lbSaveTimer); lbSaveTimer=null; rfbSave(); } }
+function lbToggleAtr(n){
+  const r=lbRec(); if(!r) return;
+  $("lbAtr").value=(String(r.atratividade)===String(n))?"":String(n);
+  lbAutoSave(true); rfbRerenderActive(); lbRenderQuick(r);
+}
+function lbToggleDec(d){
+  const r=lbRec(); if(!r) return;
+  const novo=(r.decisao===d)?"A avaliar":d;
+  $("lbDec").value=novo;
+  if(novo==="Proposta feita" && !$("lbPart").value) $("lbPart").value="PF";
+  lbAutoSave(true); rfbRerenderActive(); lbRenderQuick(r);
+}
 function lbRenderQuick(r){
   const box=$("lbQuick"); box.textContent="";
   const lab=document.createElement("span"); lab.style.cssText="font-size:12px;color:var(--muted);font-weight:700;margin-right:4px"; lab.textContent="Prioridade:"; box.appendChild(lab);
   [1,2,3].forEach(n=>{
-    const b=document.createElement("button"); b.className="gal-dot"+(String(r.atratividade)===String(n)?(" on"+n):""); b.textContent=n; b.title="Atratividade "+n;
-    b.onclick=()=>{ r.atratividade=(String(r.atratividade)===String(n))?"":String(n); $("lbAtr").value=r.atratividade; rfbSave(); rfbRerenderActive(); lbRenderQuick(r); };
+    const b=document.createElement("button"); b.className="gal-dot"+(String(r.atratividade)===String(n)?(" on"+n):""); b.textContent=n; b.title="Atratividade "+n+" (tecla "+n+")";
+    b.onclick=()=>lbToggleAtr(n);
     box.appendChild(b);
   });
   const prop=document.createElement("button"); prop.className="ed-chip"+(r.decisao==="Proposta feita"?" on":""); prop.style.marginLeft="8px";
-  prop.textContent=(r.decisao==="Proposta feita"?"✓ Proposta feita":"Marcar proposta feita");
-  prop.onclick=()=>{ if(r.decisao==="Proposta feita"){ r.decisao="A avaliar"; } else { r.decisao="Proposta feita"; if(!r.participacao){ r.participacao="PF"; $("lbPart").value="PF"; } } $("lbDec").value=r.decisao; rfbSave(); rfbRerenderActive(); lbRenderQuick(r); };
+  prop.textContent=(r.decisao==="Proposta feita"?"✓ Proposta feita":"Marcar proposta feita"); prop.title="Tecla P";
+  prop.onclick=()=>lbToggleDec("Proposta feita");
   box.appendChild(prop);
   if(r.sessao||r.sessaoDt){ const ic=document.createElement("button"); ic.className="ed-chip"; ic.style.marginLeft="8px"; ic.textContent="📅 Sessão"; ic.title="Adicionar a sessão de lances ao calendário (.ics)"; ic.onclick=()=>rfbIcsSessao(r); box.appendChild(ic); }
   const desc=document.createElement("button"); desc.className="ed-chip"; desc.style.cssText="color:var(--neg);margin-left:8px";
-  desc.textContent=(r.decisao==="Descartado"?"↩ Reativar":"✕ Descartar");
-  desc.onclick=()=>{ r.decisao=(r.decisao==="Descartado")?"A avaliar":"Descartado"; $("lbDec").value=r.decisao; rfbSave(); rfbRerenderActive(); lbRenderQuick(r); };
+  desc.textContent=(r.decisao==="Descartado"?"↩ Reativar":"✕ Descartar"); desc.title="Tecla D";
+  desc.onclick=()=>lbToggleDec("Descartado");
   box.appendChild(desc);
 }
-function lbOpen(id){
+function lbOpen(id, list){
   const r=rfbRecords.find(x=>x._id===id); if(!r) return;
-  lbState={ id:id, imgs:(r.imagens||[]), idx:0 };
+  lbFlush();
+  // guarda a lista de navegação (← →) do momento em que a ficha foi aberta
+  const navList = list || lbState.list || galRenderedRows.slice();
+  lbState={ id:id, imgs:(r.imagens||[]), idx:0, list:navList };
+  lbStatus("");
+  // tira o cursor de campos fora da ficha (senão os atalhos de teclado não funcionam)
+  const ae=document.activeElement; if(ae && ae!==document.body && !$("lbOv").contains(ae)) ae.blur();
   $("lbTitle").textContent=resumoLote(r)||"Lote";
   const c=rfbCalc(r);
   $("lbVals").textContent="Lance mín.: "+money(c.lance)+"   ·   Avaliação RFB: "+money(num(r.valorAvaliacao))+(c.desconto!=null?("   ·   Desconto: "+fmtPct(c.desconto)):"");
@@ -1851,23 +2035,30 @@ function lbRenderImgs(){
   const main=$("lbMain"), strip=$("lbStrip"); main.textContent=""; strip.textContent="";
   if(!lbState.imgs.length){ const n=document.createElement("div"); n.className="noimg"; n.textContent="sem fotos"; main.appendChild(n); return; }
   const cur=lbState.imgs[lbState.idx];
-  const big=document.createElement("img"); big.src=cur.src||cur.min; big.alt=""; main.appendChild(big);
+  const big=document.createElement("img"); big.src=cur.src||cur.min; big.alt=""; big.title="Clique para ampliar"; big.onclick=lbZoomOpen; main.appendChild(big);
   lbState.imgs.forEach((im,i)=>{ const t=document.createElement("img"); t.loading="lazy"; t.src=im.min||im.src; t.className=(i===lbState.idx?"sel":""); t.onclick=()=>{ lbState.idx=i; lbRenderImgs(); }; strip.appendChild(t); });
 }
-function lbSave(){
-  const r=rfbRecords.find(x=>x._id===lbState.id); if(!r) return;
-  r.atratividade=$("lbAtr").value; r.decisao=$("lbDec").value; r.obs=$("lbObs").value;
-  r.minhaProposta=$("lbProp").value; r.participacao=$("lbPart").value; r.sessaoHora=$("lbHora").value;
-  rfbSave(); if(rfbCurrentView==="galeria") rfbGalRender(); else rfbRefresh(); lbClose();
+function lbClose(){
+  lbFlush(); lbZoomClose();
+  $("lbOv").classList.remove("open");
+  if(lbDirty) rfbRerenderActive();
+  lbDirty=false; lbState.id=null; lbState.list=null;
 }
-function lbClose(){ $("lbOv").classList.remove("open"); lbState.id=null; }
 function lbNav(dir){
-  const list=galRenderedRows;
+  const list=lbState.list;
   if(!list || !list.length) return;
   const i=list.findIndex(r=>r._id===lbState.id);
   if(i<0) return;
   const j=(i+dir+list.length)%list.length;
-  if(list[j]) lbOpen(list[j]._id);
+  if(list[j]) lbOpen(list[j]._id, list);
+}
+/* foto em tela cheia */
+function lbZoomOpen(){ const cur=lbState.imgs[lbState.idx]; if(!cur) return; $("lbZoomImg").src=cur.src||cur.min; $("lbZoom").classList.add("open"); }
+function lbZoomClose(){ $("lbZoom").classList.remove("open"); }
+function lbZoomStep(dir){
+  if(!lbState.imgs.length) return;
+  lbState.idx=(lbState.idx+dir+lbState.imgs.length)%lbState.imgs.length;
+  lbRenderImgs(); lbZoomOpen();
 }
 
 /* ----- abas ----- */
@@ -1890,9 +2081,18 @@ $("btnSave").onclick=saveForm;
 $("btnCancel").onclick=closeModal;
 $("overlay").addEventListener("click",e=>{ if(e.target===$("overlay")) closeModal(); });
 document.addEventListener("keydown",e=>{
-  if($("lbOv").classList.contains("open") && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")){
+  if($("lbZoom").classList.contains("open")){
+    if(e.key==="Escape"){ lbZoomClose(); return; }
+    if(e.key==="ArrowLeft"){ lbZoomStep(-1); return; }
+    if(e.key==="ArrowRight"){ lbZoomStep(1); return; }
+  }
+  if($("lbOv").classList.contains("open") && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"") && !e.ctrlKey && !e.altKey && !e.metaKey){
     if(e.key==="ArrowLeft"){ lbNav(-1); return; }
     if(e.key==="ArrowRight"){ lbNav(1); return; }
+    const k=e.key.toLowerCase();
+    if(k==="1"||k==="2"||k==="3"){ lbToggleAtr(Number(k)); return; }
+    if(k==="d"){ lbToggleDec("Descartado"); return; }
+    if(k==="p"){ lbToggleDec("Proposta feita"); return; }
   }
   if(e.key==="Escape"){ if($("lbOv").classList.contains("open")) lbClose(); else if($("overlay").classList.contains("open")) closeModal(); else if($("rfbOverlay").classList.contains("open")) rfbCloseModal(); else if($("cmtOv").classList.contains("open")) closeComments(); }
 });
@@ -1900,6 +2100,10 @@ $("f_link").addEventListener("input",onLinkChange);
 ["f_lance","f_venda","f_itbi","f_custas","f_comissao","f_reforma","f_condominio","f_iptu","f_desocupacao","f_outros"]
   .forEach(id=>$(id).addEventListener("input",updateCalcPreview));
 $("btnExport").onclick=exportJSON;
+wireMenuEl($("aptoBackupBtn"), $("aptoBackupMenu"), updateBackupUI);
+wireMenuEl($("rfbBackupBtn"), $("rfbBackupMenu"), updateBackupUI);
+document.addEventListener("click", closeMenus);
+$("toastUndo").onclick=()=>{ const f=toastUndoFn; hideToast(); if(f){ f(); showToast("Desfeito."); } };
 $("btnImport").onclick=()=>$("fileImport").click();
 $("fileImport").addEventListener("change",e=>{ if(e.target.files[0]) importJSON(e.target.files[0]); e.target.value=""; });
 $("cmtClose").onclick=closeComments;
@@ -1923,13 +2127,15 @@ $("rfbViewGaleria").onclick=()=>rfbShowView("galeria");
 $("rfbBtnImportLotes").onclick=()=>$("rfbLotesImport").click();
 $("rfbLotesImport").addEventListener("change",e=>{ if(e.target.files[0]) rfbImportLotes(e.target.files[0]); e.target.value=""; });
 $("lbClose").onclick=lbClose;
-$("lbSave").onclick=lbSave;
+["lbAtr","lbDec","lbPart","lbHora"].forEach(id=>$(id).addEventListener("change",()=>{ lbAutoSave(true); const r=lbRec(); if(r){ lbRenderQuick(r); rfbRerenderActive(); } }));
+["lbObs","lbProp"].forEach(id=>$(id).addEventListener("input",()=>lbAutoSave(false)));
+$("lbZoom").onclick=lbZoomClose;
 $("lbPrev").onclick=()=>lbNav(-1);
 $("lbNext").onclick=()=>lbNav(1);
 $("lbOv").addEventListener("click",e=>{ if(e.target===$("lbOv")) lbClose(); });
 window.addEventListener("resize",()=>{ if(rfbCurrentView==="galeria") fitGalGrid(); });
 
-load(); rfbInit().then(()=>showTab(loadUI()));
+load(); rfbInit().then(()=>{ rfbUpdateTabBadge(); updateBackupUI(); showTab(loadUI()); });
 </script>
 </body>
 </html>

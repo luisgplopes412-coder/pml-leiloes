@@ -268,3 +268,28 @@ descrição e todas as fotos; marcar **atratividade/decisão** (salvo na extens�
   vão para o fim da ordenação.
 - **Potencial só com revenda:** sem revenda estimada preenchida, o Potencial mostra "—" (antes
   aparecia negativo em vermelho nos lotes importados); o total do rodapé soma só os lotes com revenda.
+
+### Pacote de qualidade de vida (2026-12-07) ✅
+- **Ficha do lote salva sozinha** (observações, proposta, PF/PJ, hora, nota, decisão). Fechar com Esc,
+  clicar fora ou ir para outro lote não perde mais nada. Botão "Salvar" virou só "Fechar".
+- **Atalhos na ficha:** `1` `2` `3` nota · `D` descartar/reativar · `P` proposta feita · `←` `→` lote · `Esc`.
+  A navegação usa a lista do momento em que a ficha foi aberta (não "se perde" ao descartar).
+- **Foto em tela cheia:** clicar na foto da ficha amplia; `←` `→` trocam a foto; `Esc` fecha.
+- **"Editar" não dá mais nota 1 sozinho** (nova opção "— sem nota"; lote manual novo também começa sem nota).
+- **Filtros ativos visíveis:** faixa com etiquetas (× remove, "Limpar todos"). O filtro de edital escolhido
+  na Galeria agora aparece também na Tabela.
+- **Cabeçalho:** botão principal "⬇ Importar lotes da extensão"; exportar/restaurar foram para o menu
+  **Backup ▾** (avisa que restaurar substitui os dados). Arquivo de backup leva a data no nome.
+- **Lembrete de backup:** o menu mostra a data da última cópia; o botão ganha um "●" se passou 7+ dias
+  (ou se nunca houve cópia). Chave `localStorage["pml_backup_v1"]`.
+- **Barra de seleção enxuta:** ações em massa (descartar todos os filtrados, excluir encerrados) ficam em
+  **Mais ações ▾**.
+- **Desfazer:** descartar (card ou em massa), excluir lote (RFB e Apartamentos) e excluir encerrados mostram
+  um aviso no rodapé com **Desfazer** em vez de janelas de confirmação (excluir encerrados mantém a confirmação).
+- **Importar lotes** abre direto a Galeria e mostra o resumo num aviso discreto.
+- **Cores:** borda do card conforme a nota (1 verde, 2 âmbar, 3 cinza) — antes qualquer nota ficava verde.
+- **Contador na aba RFB** (⏰ N) com lotes cujo prazo de propostas vence em até 7 dias.
+- Radar de prazos passa a atualizar também na Galeria; cabeçalho quebra linha em telas estreitas.
+
+Ainda não feito (fica para depois): filtros de faixa na tabela (ex.: "lance até R$ X"), ícones próprios no
+lugar dos emojis, layout completo para celular.

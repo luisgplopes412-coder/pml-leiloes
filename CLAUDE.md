@@ -22,7 +22,9 @@ Two parts joined by a JSON file, not by any server:
 2. **`PML-Leiloes.html`**: a single file (CSS + markup + one inline `<script>`) with two tabs that share nothing except helpers:
    - **Apartamentos** (`#view-apto`): a pipeline of judicial-auction apartments. The state is an array `records`, kept in `localStorage["pml_leiloes_v1"]`. `calc(r)` holds the financial formulas (PLANEJAMENTO §4). The table is driven by the `COLS` definitions: sorting, filters and footer totals (`SUM_KEYS`) all come from it. Also includes comments per record and Export/Import as JSON.
    - **Leilões RFB** (`#view-rfb`): screening of Receita Federal lots. The state is `rfbRecords`, kept in **IndexedDB** (`pml_leiloes_db`), because localStorage ran out of quota. `rfbInit` migrates the old `localStorage["pml_rfb_v1"]` data once. It has two views: a table (`RFB_COLS`/`rfbRender`) and a photo gallery (`gal*`), plus a lightbox (`lb*`), a deadline radar and `.ics` calendar export. `rfbImportLotes` consumes the extension's JSON. The record id is `rfb_<edle with / → _>_<nrAtribuido>`, so re-importing updates lots in place and keeps the user's `decisao`/`atratividade`.
-   - UI state (active tab, RFB view) is saved in `localStorage["pml_ui_v1"]`.
+   - UI state (active tab, RFB view) is saved in `localStorage["pml_ui_v1"]`. Last-backup timestamps are in `localStorage["pml_backup_v1"]`.
+   - Shared UI helpers: `showToast(msg, undoFn)` shows a bottom notice with an optional "Desfazer". Prefer it over `confirm()` for reversible actions. `wireMenuEl(btn, menu)` and `closeMenus()` handle dropdown menus.
+   - The lot sheet (lightbox) autosaves through `lbAutoSave`. Its ←/→ navigation uses `lbState.list`, a snapshot taken when the sheet opens.
    - RFB functions use the `rfb`/`gal`/`lb` prefixes. Unprefixed functions belong to the apartments tab.
 
 Constraints to preserve:
