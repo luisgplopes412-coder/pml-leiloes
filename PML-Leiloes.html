@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PML Leilões — Pipeline</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --line:#e3e6ea; --ink:#1f2733; --muted:#69727d;
+    --brand:#1f4d7a; --brand-d:#163a5c; --pos:#1a7f4b; --neg:#c0392b; --warn:#b8860b;
+    --a1:#1a7f4b; --a2:#b8860b; --a3:#8a94a0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header.app{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;display:flex;align-items:center;gap:16px;padding:12px 20px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  header.app h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.2px}
+  header.app .sub{font-size:12px;opacity:.8;margin-left:-8px}
+  header.app .spacer{flex:1}
+  button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid transparent;padding:8px 14px}
+  .btn-primary{background:#fff;color:var(--brand-d);font-weight:600}
+  .btn-primary:hover{background:#eef3f8}
+  .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+  .btn-ghost:hover{background:rgba(255,255,255,.12)}
+  main{padding:14px 20px 14px}
+  .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:calc(100vh - 150px)}
+  table{border-collapse:collapse;width:100%;white-space:nowrap}
+  thead th{position:sticky;top:0;background:#eef1f5;z-index:5}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  thead th.sortable{cursor:pointer;user-select:none}
+  thead th.sortable:hover{background:#e3e8ee}
+  thead th .arrow{color:var(--brand);font-size:11px;margin-left:4px}
+  thead th .arrow.idle{color:#c4cad2;font-weight:400}
+  tr.filterrow th{position:sticky;top:38px;background:#f6f8fa;z-index:4;padding:5px 8px;font-weight:400}
+  tr.filterrow input,tr.filterrow select{width:100%;min-width:70px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+  tbody tr:hover{background:#f7fafd}
+  tfoot td{position:sticky;bottom:0;background:#eef1f5;font-weight:600;border-top:2px solid var(--line)}
+  .badge{display:inline-block;min-width:20px;text-align:center;padding:2px 8px;border-radius:20px;color:#fff;font-weight:600;font-size:12px}
+  .pos{color:var(--pos)} .neg{color:var(--neg)}
+  .muted{color:var(--muted)} .id{font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+  .stage{display:inline-block;padding:2px 9px;border-radius:6px;background:#eef1f5;border:1px solid var(--line);font-size:12px}
+  .stage.s-vendido{background:#e6f4ec;border-color:#bfe3cd;color:var(--pos)}
+  .stage.s-descartado{background:#f3eded;border-color:#e3cfcf;color:var(--neg)}
+  .stage.s-arrematado{background:#e8f0f8;border-color:#cadcef;color:var(--brand-d)}
+  .rowact{display:flex;gap:6px}
+  .iconbtn{padding:4px 8px;border:1px solid var(--line);background:#fff;border-radius:6px;font-size:12px;color:var(--ink)}
+  .iconbtn:hover{background:#eef3f8}
+  .iconbtn.del:hover{background:#fbeaea;color:var(--neg);border-color:#e3cfcf}
+  .empty{padding:44px;text-align:center;color:var(--muted)}
+  .legend{font-size:12px;color:var(--muted);margin:10px 2px 0;display:flex;gap:16px;flex-wrap:wrap}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,30,45,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 16px}
+  .overlay.open{display:flex}
+  .modal{background:#fff;border-radius:12px;width:min(720px,100%);box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .modal h2{margin:0;padding:16px 22px;border-bottom:1px solid var(--line);font-size:16px}
+  .modal .body{padding:18px 22px;max-height:70vh;overflow:auto}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field.full{grid-column:1 / -1}
+  .field label{font-size:12px;color:var(--muted);font-weight:600}
+  .field .hint{font-size:11px;color:var(--muted)}
+  .dupwarn{color:var(--neg);font-weight:600}
+  .field input,.field select,.field textarea{padding:8px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;background:#fff}
+  .field input[readonly]{background:#f2f4f7;color:var(--muted)}
+  fieldset{border:1px solid var(--line);border-radius:9px;padding:14px;margin:16px 0 0}
+  legend{font-size:12px;font-weight:700;color:var(--brand-d);padding:0 6px}
+  .calcbox{grid-column:1 / -1;background:#f6f8fa;border:1px solid var(--line);border-radius:9px;padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px}
+  .calcbox div span{display:block}
+  .calcbox .k{font-size:11px;color:var(--muted)}
+  .calcbox .v{font-size:15px;font-weight:600}
+  .modal .foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px;border-top:1px solid var(--line)}
+  .btn-save{background:var(--brand);color:#fff;font-weight:600}
+  .btn-save:hover{background:var(--brand-d)}
+  .btn-cancel{background:#fff;border-color:var(--line)}
+  .req{color:var(--neg)}
+  .err{border-color:var(--neg)!important}
+  /* comentários — célula da tabela */
+  .cmt-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:3px 9px;color:var(--muted);cursor:pointer;font-size:12px}
+  .cmt-btn:hover{background:#eef3f8;color:var(--brand-d);border-color:#cadcef}
+  .cmt-btn svg{width:15px;height:15px;display:block}
+  .cmt-btn .cnt{background:var(--brand);color:#fff;border-radius:10px;padding:0 6px;font-weight:600;font-size:11px;min-width:16px;text-align:center}
+  .cmt-btn.empty{color:#aab2bc}
+  .cmt-btn.empty .cnt{display:none}
+  /* comentários — painel lateral (drawer) */
+  .drawer-ov{position:fixed;inset:0;background:rgba(20,30,45,.35);display:none;z-index:60}
+  .drawer-ov.open{display:block}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(440px,100%);background:#fff;box-shadow:-6px 0 24px rgba(0,0,0,.18);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .18s ease}
+  .drawer-ov.open .drawer{transform:translateX(0)}
+  .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .drawer-title{font-size:16px;font-weight:600;word-break:break-word}
+  .drawer-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .drawer-compose{padding:14px 18px;border-bottom:1px solid var(--line)}
+  .drawer-compose textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;resize:vertical;min-height:64px}
+  .drawer-compose textarea:focus{outline:none;border-color:var(--brand)}
+  .drawer-compose .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .drawer-compose .hint{font-size:11px;color:var(--muted)}
+  .drawer-list{flex:1;overflow:auto;padding:8px 18px 24px}
+  .cmt{padding:12px 0;border-bottom:1px solid var(--line)}
+  .cmt-top{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+  .avatar{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .cmt-who{font-weight:600;font-size:13px}
+  .cmt-when{font-size:11px;color:var(--muted)}
+  .cmt-del{margin-left:auto;border:none;background:none;color:var(--muted);padding:2px 6px;font-size:12px;border-radius:6px;cursor:pointer}
+  .cmt-del:hover{background:#fbeaea;color:var(--neg)}
+  .cmt-text{font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+  .cmt-empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:13px}
+  /* abas */
+  header.app .tabs{display:flex;gap:6px;margin-left:6px}
+  .tab{background:transparent;color:#cdd9e6;border:1px solid transparent;border-radius:7px;padding:7px 14px;font-weight:600}
+  .tab:hover{background:rgba(255,255,255,.10);color:#fff}
+  .tab.active{background:#fff;color:var(--brand-d)}
+  .hdr-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .seg-row{margin-bottom:12px}
+  .view .toolbar{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-bottom:12px}
+  .btn-pri{background:var(--brand);color:#fff;font-weight:600}
+  .btn-pri:hover{background:var(--brand-d)}
+  .btn-sec{background:#fff;color:var(--brand-d);border:1px solid var(--line);font-weight:600}
+  .btn-sec:hover{background:#eef3f8}
+  /* radar de prazos (RFB) */
+  .radar{background:#fff7e6;border:1px solid #f0d9a0;color:#7a5b00;border-radius:9px;padding:10px 14px;margin-bottom:12px;font-size:13px;font-weight:600}
+  .radar.none{background:#eef6ef;border-color:#cfe6d3;color:#2c6b3f}
+  tbody tr.urg2{background:#fdecea}
+  tbody tr.urg2:hover{background:#fbe0dc}
+  tbody tr.urg7{background:#fff7e6}
+  tbody tr.urg7:hover{background:#fdeecb}
+  .icsbtn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 9px;font-size:13px;cursor:pointer}
+  .icsbtn:hover{background:#eef3f8;border-color:#cadcef}
+  .dec{display:inline-block;padding:2px 9px;border-radius:6px;background:#eef1f5;border:1px solid var(--line);font-size:12px}
+  .dec.d-interessante{background:#e8f0f8;border-color:#cadcef;color:var(--brand-d)}
+  .dec.d-voudarlance{background:#fff7e6;border-color:#f0d9a0;color:#7a5b00}
+  .dec.d-arrematado{background:#e6f4ec;border-color:#bfe3cd;color:var(--pos)}
+  .dec.d-propostafeita{background:#e8eefb;border-color:#c3d0f0;color:#3a4db8}
+  .dec.d-descartado{background:#f3eded;border-color:#e3cfcf;color:var(--neg)}
+  /* segmentado tabela/galeria */
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg-btn{border:none;border-radius:0;background:#fff;color:var(--muted);padding:7px 14px;font-weight:600}
+  .seg-btn.active{background:var(--brand);color:#fff}
+  /* galeria */
+  .gal-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .gal-filters select,.gal-filters input[type=text]{padding:7px 9px;border:1px solid var(--line);border-radius:7px;font:inherit;background:#fff}
+  .gal-filters label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .gal-count{font-size:12px;color:var(--muted);margin-left:auto}
+  .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .gal-card{background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:box-shadow .12s,border-color .12s;user-select:none}
+  .gal-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.10);border-color:#cadcef}
+  .gal-card.dec-descartado{opacity:.5}
+  .gal-card.dec-interessante{border-color:#bfe3cd;box-shadow:0 0 0 2px #bfe3cd inset}
+  .gal-card.prop{border-color:#c3d0f0;box-shadow:0 0 0 2px #c3d0f0 inset}
+  .gal-prop{font-size:11px;color:#3a4db8;font-weight:700;background:#e8eefb;border:1px solid #c3d0f0;border-radius:6px;padding:2px 6px;align-self:flex-start}
+  .gal-thumb{position:relative;width:100%;height:150px;background:#eef1f5;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .gal-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .gal-thumb .noimg{color:#aab2bc;font-size:12px}
+  .gal-thumb .nfotos{position:absolute;right:6px;bottom:6px;background:rgba(20,30,45,.72);color:#fff;font-size:11px;padding:1px 7px;border-radius:10px}
+  .gal-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(20,30,45,.5);color:#fff;border:none;width:24px;height:36px;cursor:pointer;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s;padding:0}
+  .gal-thumb:hover .gal-nav{opacity:1}
+  .gal-nav:hover{background:rgba(20,30,45,.8)}
+  .gal-nav.left{left:0;border-radius:0 7px 7px 0}
+  .gal-nav.right{right:0;border-radius:7px 0 0 7px}
+  .gal-thumb .pz{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:#fff;color:var(--muted)}
+  .gal-thumb .pz.u2{background:#fdecea;color:var(--neg)}
+  .gal-thumb .pz.u7{background:#fff7e6;color:#7a5b00}
+  .gal-body{padding:9px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .gal-tipo{font-size:11px;color:var(--brand-d);font-weight:700;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gal-desc{font-size:12.5px;line-height:1.35;color:var(--ink);max-height:52px;overflow:hidden}
+  .gal-vals{display:flex;justify-content:space-between;font-size:12px;margin-top:2px}
+  .gal-vals .lance{font-weight:700}
+  .gal-vals .aval{color:var(--muted)}
+  .gal-loc{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gal-act{display:flex;gap:4px;padding:8px 10px;border-top:1px solid var(--line);align-items:center}
+  .gal-act .atr{display:flex;gap:3px}
+  .gal-dot{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;padding:0;line-height:1}
+  .gal-dot.on1{background:var(--a1);color:#fff;border-color:var(--a1)}
+  .gal-dot.on2{background:var(--a2);color:#fff;border-color:var(--a2)}
+  .gal-dot.on3{background:var(--a3);color:#fff;border-color:var(--a3)}
+  .gal-mini{margin-left:auto;display:flex;gap:4px}
+  .gal-mini button{padding:3px 8px;font-size:11px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .gal-mini .yes:hover{background:#e6f4ec;border-color:#bfe3cd;color:var(--pos)}
+  .gal-mini .no:hover{background:#fbeaea;border-color:#e3cfcf;color:var(--neg)}
+  /* lightbox */
+  .lb{position:fixed;inset:0;background:rgba(15,22,33,.78);display:none;z-index:70;padding:24px;overflow:auto}
+  .lb.open{display:flex;align-items:flex-start;justify-content:center}
+  .lb-arrow{position:fixed;top:50%;transform:translateY(-50%);z-index:72;background:rgba(255,255,255,.14);color:#fff;border:none;width:46px;height:72px;font-size:30px;line-height:1;cursor:pointer;border-radius:9px}
+  .lb-arrow:hover{background:rgba(255,255,255,.30)}
+  .lb-arrow.left{left:14px}
+  .lb-arrow.right{right:14px}
+  .lb-box{background:#fff;border-radius:12px;width:min(960px,100%);display:grid;grid-template-columns:1.3fr 1fr;overflow:hidden}
+  .lb-imgs{background:#0d1421;display:flex;flex-direction:column;min-height:380px;min-width:0}
+  .lb-main{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:300px;min-width:0}
+  .lb-main img{max-width:100%;max-height:440px;object-fit:contain}
+  .lb-main .noimg{color:#7a8595;font-size:13px}
+  .lb-strip{display:flex;gap:6px;padding:8px;overflow-x:auto;background:#0a0f18;min-width:0}
+  .lb-strip img{height:46px;width:46px;object-fit:cover;border-radius:5px;cursor:pointer;opacity:.55;border:2px solid transparent}
+  .lb-strip img.sel{opacity:1;border-color:#fff}
+  .lb-info{padding:18px;display:flex;flex-direction:column;gap:9px;max-height:80vh;overflow:auto;min-width:0}
+  .lb-info h3{margin:0;font-size:15px;line-height:1.35}
+  .lb-row{font-size:13px}
+  .lb-row b{color:var(--muted);font-weight:600}
+  .lb-desc{font-size:13px;line-height:1.45;background:#f6f8fa;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word}
+  .lb-info textarea{border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical;min-height:48px}
+  .lb-info select{padding:7px;border:1px solid var(--line);border-radius:7px;font:inherit}
+  .lb-quick{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:2px 0 4px}
+  .lb-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;align-items:center}
+  @media(max-width:720px){ .lb-box{grid-template-columns:1fr} }
+  /* menu de editais (filtro global tabela+galeria) */
+  .ed-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+  .ed-lab{font-size:12px;color:var(--muted);font-weight:700;margin-right:2px}
+  .ed-chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer}
+  .ed-chip:hover{background:#eef3f8;border-color:#cadcef}
+  .ed-chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .ed-chip:disabled{opacity:.4;cursor:default}
+  /* barra de ações em lote */
+  .bulk-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;background:#f6f8fa;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+  .bulk-bar .blab{font-size:12px;color:var(--muted);font-weight:700}
+  .gal-card.selected{outline:3px solid var(--brand);outline-offset:-2px;background:#eaf2fb}
+  .gal-act input[type=checkbox]{width:16px;height:16px;cursor:pointer;margin-right:2px}
+  td.selcol,th.selcol{text-align:center;width:34px}
+  td.selcol input,th.selcol input{width:15px;height:15px;cursor:pointer}
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>PML Leilões</h1>
+  <nav class="tabs">
+    <button class="tab active" id="tabApto">Apartamentos · Pipeline</button>
+    <button class="tab" id="tabRfb">Leilões RFB · Screening</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="hdr-actions" id="aptoActions">
+    <button class="btn-ghost" id="btnImport">Importar</button>
+    <button class="btn-ghost" id="btnExport">Exportar</button>
+    <button class="btn-primary" id="btnNew">+ Nova oportunidade</button>
+    <input type="file" id="fileImport" accept="application/json" style="display:none">
+  </div>
+  <div class="hdr-actions" id="rfbActions" style="display:none">
+    <button class="btn-ghost" id="rfbBtnImportLotes">⬇ Importar lotes</button>
+    <button class="btn-ghost" id="rfbBtnImport">Importar backup</button>
+    <button class="btn-ghost" id="rfbBtnExport">Exportar</button>
+    <button class="btn-primary" id="rfbBtnNew">+ Novo lote</button>
+    <input type="file" id="rfbFileImport" accept="application/json" style="display:none">
+    <input type="file" id="rfbLotesImport" accept="application/json" style="display:none">
+  </div>
+</header>
+
+<main>
+  <!-- Aba 1: Apartamentos (Pipeline) -->
+  <section class="view" id="view-apto">
+    <div class="tablewrap">
+      <table id="grid">
+        <thead>
+          <tr id="headRow"></tr>
+          <tr class="filterrow" id="filterRow"></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+      <div class="empty" id="emptyState" style="display:none">
+        Nenhuma oportunidade ainda. Clique em <b>“+ Nova oportunidade”</b> para começar.
+      </div>
+    </div>
+    <div class="legend">
+      <span><b>Atratividade:</b> <span class="badge" style="background:var(--a1)">1</span> mais atrativo · <span class="badge" style="background:var(--a2)">2</span> · <span class="badge" style="background:var(--a3)">3</span> menos</span>
+      <span><b>Margem:</b> sobre o investido (Lucro ÷ Investimento total)</span>
+      <span>Totais e contagem refletem os filtros aplicados.</span>
+    </div>
+  </section>
+
+  <!-- Aba 2: Leilões RFB (Screening) -->
+  <section class="view" id="view-rfb" style="display:none">
+    <div class="ed-bar" id="rfbEditalBar" style="display:none"></div>
+    <div class="radar" id="rfbRadar" style="display:none"></div>
+    <div class="bulk-bar" id="rfbBulkBar" style="display:none"></div>
+    <div class="seg-row">
+      <div class="seg">
+        <button class="seg-btn active" id="rfbViewTabela">Tabela</button>
+        <button class="seg-btn" id="rfbViewGaleria">Galeria</button>
+      </div>
+    </div>
+    <div id="rfbTableView">
+      <div class="tablewrap">
+        <table id="rfbGrid">
+          <thead>
+            <tr id="rfbHeadRow"></tr>
+            <tr class="filterrow" id="rfbFilterRow"></tr>
+          </thead>
+          <tbody id="rfbTbody"></tbody>
+          <tfoot id="rfbTfoot"></tfoot>
+        </table>
+        <div class="empty" id="rfbEmpty" style="display:none"></div>
+      </div>
+    </div>
+    <div id="rfbGalleryView" style="display:none">
+      <div class="gal-filters" id="galFilters"></div>
+      <div class="gal-grid" id="galGrid"></div>
+      <div class="empty" id="galEmpty" style="display:none"></div>
+    </div>
+    <div class="legend">
+      <span><b>Atratividade:</b> <span class="badge" style="background:var(--a1)">1</span> mais atrativo · <span class="badge" style="background:var(--a2)">2</span> · <span class="badge" style="background:var(--a3)">3</span> menos</span>
+      <span><b>Potencial:</b> Revenda estimada − Lance mínimo</span>
+      <span>📅 gera um lembrete (.ics) do prazo para o Outlook · linhas em vermelho/amarelo = prazo próximo</span>
+    </div>
+  </section>
+</main>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Nova oportunidade</h2>
+    <div class="body">
+      <div class="grid">
+        <div class="field full">
+          <label>Link do leilão <span class="req">*</span></label>
+          <input type="url" id="f_link" placeholder="https://...">
+          <span class="hint">Usado como referência e para gerar o ID e sugerir o nome.</span>
+        </div>
+        <div class="field">
+          <label>ID do leilão (gerado)</label>
+          <input type="text" id="f_id" readonly placeholder="—">
+          <span class="hint dupwarn" id="f_dup" style="display:none"></span>
+        </div>
+        <div class="field">
+          <label>Nome do imóvel <span class="req">*</span></label>
+          <input type="text" id="f_nome" placeholder="Sugerido do link; editável">
+        </div>
+        <div class="field">
+          <label>Data do leilão <span class="req">*</span></label>
+          <input type="date" id="f_data">
+        </div>
+        <div class="field">
+          <label>Atratividade <span class="req">*</span></label>
+          <select id="f_atratividade">
+            <option value="1">1 — mais atrativo</option>
+            <option value="2">2</option>
+            <option value="3">3 — menos atrativo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ocupação <span class="req">*</span></label>
+          <select id="f_ocupacao">
+            <option value="Não">Não (desocupado)</option>
+            <option value="Sim">Sim (ocupado)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Etapa <span class="req">*</span></label>
+          <select id="f_etapa"></select>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend>Valores</legend>
+        <div class="grid">
+          <div class="field">
+            <label>Lance pretendido (R$) <span class="req">*</span></label>
+            <input type="number" id="f_lance" min="0" step="100" placeholder="0">
+          </div>
+          <div class="field">
+            <label>Valor almejado de venda (R$) <span class="req">*</span></label>
+            <input type="number" id="f_venda" min="0" step="100" placeholder="0">
+          </div>
+          <div class="field">
+            <label>ITBI (%)</label>
+            <input type="number" id="f_itbi" min="0" step="0.1" value="3">
+          </div>
+          <div class="field">
+            <label>Custas (%)</label>
+            <input type="number" id="f_custas" min="0" step="0.1" value="1">
+          </div>
+          <div class="field">
+            <label>Comissão leiloeiro (%)</label>
+            <input type="number" id="f_comissao" min="0" step="0.1" value="5">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Custos extras (R$)</legend>
+        <div class="grid">
+          <div class="field"><label>Reforma</label><input type="number" id="f_reforma" min="0" step="100" value="0"></div>
+          <div class="field"><label>Condomínio em atraso</label><input type="number" id="f_condominio" min="0" step="100" value="0"></div>
+          <div class="field"><label>IPTU em atraso</label><input type="number" id="f_iptu" min="0" step="100" value="0"></div>
+          <div class="field"><label>Desocupação</label><input type="number" id="f_desocupacao" min="0" step="100" value="0"></div>
+          <div class="field"><label>Outros custos</label><input type="number" id="f_outros" min="0" step="100" value="0"></div>
+        </div>
+      </fieldset>
+
+      <div class="grid" style="margin-top:16px">
+        <div class="calcbox" id="calcBox"></div>
+        <div class="field full">
+          <label>Observações</label>
+          <textarea id="f_obs" rows="2" placeholder="Anotações livres"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn-cancel" id="btnCancel">Cancelar</button>
+      <button class="btn-save" id="btnSave">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Painel lateral de comentários -->
+<div class="drawer-ov" id="cmtOv">
+  <aside class="drawer" role="dialog" aria-label="Comentários">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-title" id="cmtTitle">—</div>
+        <div class="drawer-sub" id="cmtSub">0 comentários</div>
+      </div>
+      <button class="iconbtn" id="cmtClose" title="Fechar">✕</button>
+    </div>
+    <div class="drawer-compose">
+      <textarea id="cmtInput" placeholder="Escreva um comentário..."></textarea>
+      <div class="foot">
+        <span class="hint">Ctrl/⌘ + Enter para enviar</span>
+        <button class="btn-save" id="cmtAdd">Comentar</button>
+      </div>
+    </div>
+    <div class="drawer-list" id="cmtList"></div>
+  </aside>
+</div>
+
+<!-- Modal RFB -->
+<div class="overlay" id="rfbOverlay">
+  <div class="modal">
+    <h2 id="rfbModalTitle">Novo lote</h2>
+    <div class="body">
+      <div class="grid">
+        <div class="field full">
+          <label>Link do edital / lote</label>
+          <input type="url" id="r_link" placeholder="https://...">
+        </div>
+        <div class="field full">
+          <label>Lote / título <span class="req">*</span></label>
+          <input type="text" id="r_lote" placeholder="Ex.: Lote 042 - 30 notebooks (Foz do Iguaçu)">
+        </div>
+        <div class="field">
+          <label>Unidade RFB (cidade-UF)</label>
+          <input type="text" id="r_unidade" placeholder="Ex.: Foz do Iguaçu-PR">
+        </div>
+        <div class="field">
+          <label>Categoria</label>
+          <select id="r_categoria"></select>
+        </div>
+        <div class="field">
+          <label>Atratividade</label>
+          <select id="r_atrat">
+            <option value="1">1 — mais atrativo</option>
+            <option value="2">2</option>
+            <option value="3">3 — menos atrativo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Decisão</label>
+          <select id="r_decisao"></select>
+        </div>
+        <div class="field">
+          <label>Prazo de propostas</label>
+          <input type="date" id="r_prazo">
+          <span class="hint">Usado no radar e no lembrete (.ics).</span>
+        </div>
+        <div class="field">
+          <label>Data da sessão de lances</label>
+          <input type="date" id="r_sessao">
+        </div>
+      </div>
+      <fieldset>
+        <legend>Valores</legend>
+        <div class="grid">
+          <div class="field"><label>Lance mínimo (R$)</label><input type="number" id="r_lance" min="0" step="50" placeholder="0"></div>
+          <div class="field"><label>Valor estimado de revenda (R$)</label><input type="number" id="r_revenda" min="0" step="50" placeholder="0"></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Custos (opcional — só para os promissores)</legend>
+        <div class="grid">
+          <div class="field"><label>ICMS (%)</label><input type="number" id="r_icms" min="0" step="0.1" placeholder="varia por UF/produto"></div>
+          <div class="field"><label>Retirada / transporte (R$)</label><input type="number" id="r_retirada" min="0" step="50" placeholder="0"></div>
+        </div>
+      </fieldset>
+      <div class="grid" style="margin-top:16px">
+        <div class="calcbox" id="rfbCalcBox"></div>
+        <div class="field full">
+          <label>Observações</label>
+          <textarea id="r_obs" rows="2" placeholder="Anotações livres (estado, riscos, logística de retirada...)"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn-cancel" id="rfbBtnCancel">Cancelar</button>
+      <button class="btn-save" id="rfbBtnSave">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox / ficha do lote (galeria) -->
+<div class="lb" id="lbOv">
+  <button class="lb-arrow left" id="lbPrev" title="Lote anterior (←)">‹</button>
+  <button class="lb-arrow right" id="lbNext" title="Próximo lote (→)">›</button>
+  <div class="lb-box">
+    <div class="lb-imgs">
+      <div class="lb-main" id="lbMain"></div>
+      <div class="lb-strip" id="lbStrip"></div>
+    </div>
+    <div class="lb-info">
+      <h3 id="lbTitle">—</h3>
+      <div class="lb-row" id="lbVals"></div>
+      <div class="lb-row" id="lbMeta"></div>
+      <a class="iconbtn" id="lbLink" target="_blank" rel="noopener noreferrer" style="align-self:flex-start;font-weight:600">🔗 Abrir no portal</a>
+      <div class="lb-desc" id="lbDesc"></div>
+      <div class="lb-quick" id="lbQuick"></div>
+      <label class="lb-row"><b>Atratividade</b></label>
+      <select id="lbAtr">
+        <option value="">—</option>
+        <option value="1">1 — mais atrativo</option>
+        <option value="2">2</option>
+        <option value="3">3 — menos atrativo</option>
+      </select>
+      <label class="lb-row"><b>Decisão</b></label>
+      <select id="lbDec"></select>
+      <label class="lb-row"><b>Minha proposta (R$) · participação</b></label>
+      <div style="display:flex;gap:8px">
+        <input type="number" id="lbProp" min="0" step="50" placeholder="0" style="flex:1;padding:7px;border:1px solid var(--line);border-radius:7px;font:inherit">
+        <select id="lbPart" style="padding:7px;border:1px solid var(--line);border-radius:7px;font:inherit">
+          <option value="">— PF/PJ</option>
+          <option value="PF">PF</option>
+          <option value="PJ">PJ</option>
+        </select>
+      </div>
+      <label class="lb-row"><b>Hora da sessão de lances</b> (para o lembrete sair no horário)</label>
+      <input type="time" id="lbHora" style="padding:7px;border:1px solid var(--line);border-radius:7px;font:inherit;max-width:150px">
+      <label class="lb-row"><b>Observações</b></label>
+      <textarea id="lbObs" placeholder="Notas de underwriting..."></textarea>
+      <div class="lb-foot">
+        <button class="btn-cancel" id="lbClose">Fechar</button>
+        <button class="btn-save" id="lbSave">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const STORAGE_KEY = "pml_leiloes_v1";
+const ETAPAS = ["Em análise","Vou dar lance","Arrematado","Vendido","Descartado"];
+
+/* ---------- utils ---------- */
+const fmtBRL = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+function money(v){ return fmtBRL.format(isFinite(v)?v:0); }
+function num(v){ const n = parseFloat(v); return isNaN(n)?0:n; }
+function fmtPct(v){ return (isFinite(v)?v:0).toFixed(1).replace(".",",")+"%"; }
+function fmtDate(iso){ if(!iso) return "—"; const p=iso.split("-"); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:iso; }
+function escTxt(s){ return (s==null?"":String(s)); }
+
+function normalizeUrl(raw){
+  let s = (raw||"").trim();
+  if(!s) return "";
+  if(!/^https?:\/\//i.test(s)) s = "https://" + s;
+  return s;
+}
+// Proprietary, deterministic ID from URL (FNV-1a 32-bit -> base36)
+function auctionId(rawUrl){
+  let s = (rawUrl||"").trim().toLowerCase();
+  if(!s) return "";
+  s = s.replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/+$/,"");
+  let h = 0x811c9dc5;
+  for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = (h*0x01000193) >>> 0; }
+  return "LJ-" + h.toString(36).toUpperCase().padStart(7,"0");
+}
+// Suggest a property name from the URL slug (no network)
+function nameFromUrl(rawUrl){
+  const s = normalizeUrl(rawUrl);
+  if(!s) return "";
+  let u;
+  try{ u = new URL(s); }catch(e){ return ""; }
+  const parts = u.pathname.split("/").filter(Boolean);
+  let seg = "";
+  for(let i=parts.length-1;i>=0;i--){
+    let p = decodeURIComponent(parts[i]).replace(/\.(html?|php|aspx?|jsp)$/i,"");
+    const letters = (p.match(/[a-zA-ZÀ-ÿ]/g)||[]).length;
+    if(letters>=3){ seg = p; break; }
+  }
+  if(!seg) seg = u.hostname.replace(/^www\./,"");
+  seg = seg.replace(/[-_]+/g," ").replace(/\b\d{4,}\b/g," ").replace(/\s+/g," ").trim();
+  seg = seg.split(" ").map(w=> w ? w.charAt(0).toUpperCase()+w.slice(1) : w).join(" ");
+  return seg;
+}
+function safeHref(rawUrl){
+  const s = normalizeUrl(rawUrl);
+  try{ const u = new URL(s); return (u.protocol==="http:"||u.protocol==="https:") ? u.href : ""; }
+  catch(e){ return ""; }
+}
+function diasAte(iso){
+  if(!iso) return null;
+  const d = new Date(iso+"T00:00:00");
+  if(isNaN(d)) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  return Math.round((d - today)/86400000);
+}
+function newId(){
+  try{ return crypto.randomUUID(); }catch(e){ return "r"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+}
+
+/* ---------- finance ---------- */
+function calc(r){
+  const lance = num(r.lance);
+  const itbi = lance*num(r.itbiPct)/100;
+  const custas = lance*num(r.custasPct)/100;
+  const comissao = lance*num(r.comissaoPct)/100;
+  const extras = num(r.reforma)+num(r.condominio)+num(r.iptu)+num(r.desocupacao)+num(r.outros);
+  const investimento = lance+itbi+custas+comissao+extras;
+  const venda = num(r.venda);
+  const lucro = venda-investimento;
+  const margem = investimento>0 ? (lucro/investimento*100) : 0;
+  return {lance,itbi,custas,comissao,extras,investimento,venda,lucro,margem};
+}
+
+/* ---------- state ---------- */
+let records = [];
+let sortKey = "dias", sortDir = 1;        // 1 asc, -1 desc
+let filters = {};                         // key -> string
+
+function load(){
+  try{ records = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(e){ records = []; }
+  if(!Array.isArray(records)) records = [];
+}
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
+  catch(e){ alert("Não consegui salvar no navegador: "+e.message); }
+}
+
+/* ---------- columns ---------- */
+const COLS = [
+  {key:"auctionId", label:"ID leilão",   kind:"text", val:r=>auctionId(r.link)},
+  {key:"nome",      label:"Nome do imóvel", kind:"text", val:r=>r.nome||""},
+  {key:"atratividade", label:"Atrativ.", kind:"cat", opts:["1","2","3"], val:r=>String(r.atratividade||"")},
+  {key:"ocupacao",  label:"Ocupação",    kind:"cat", opts:["Sim","Não"], val:r=>r.ocupacao||""},
+  {key:"dataLeilao",label:"Data leilão", kind:"date", val:r=>r.dataLeilao||""},
+  {key:"dias",      label:"Dias até",    kind:"num", val:r=>diasAte(r.dataLeilao)},
+  {key:"lance",     label:"Lance",       kind:"money", val:r=>calc(r).lance},
+  {key:"investimento", label:"Invest. total", kind:"money", val:r=>calc(r).investimento},
+  {key:"venda",     label:"Venda almejada", kind:"money", val:r=>calc(r).venda},
+  {key:"lucro",     label:"Lucro",       kind:"money", noFilter:true, val:r=>calc(r).lucro},
+  {key:"margem",    label:"Margem %",    kind:"pct", noFilter:true, val:r=>calc(r).margem},
+  {key:"etapa",     label:"Etapa",       kind:"cat", opts:ETAPAS, val:r=>r.etapa||""},
+];
+const SUM_KEYS = {lance:1, investimento:1, venda:1, lucro:1};
+
+function displayStr(col,r){
+  const v = col.val(r);
+  switch(col.kind){
+    case "money": return money(v);
+    case "pct": return fmtPct(v);
+    case "date": return fmtDate(v);
+    case "num": return v==null?"—":(v+" d");
+    default: return escTxt(v);
+  }
+}
+
+/* ---------- rendering ---------- */
+function refresh(){ buildHead(); render(); }
+
+// Valores distintos presentes nos dados (como string exibida), ordenados.
+function distinctOptions(col){
+  const seen = new Map();                 // string exibida -> valor subjacente
+  records.forEach(r=>{ const d = displayStr(col,r); if(!seen.has(d)) seen.set(d, col.val(r)); });
+  const arr = [...seen.entries()];
+  if(col.kind==="money"||col.kind==="pct"||col.kind==="num"){
+    arr.sort((a,b)=>{ const av=a[1]==null?Infinity:a[1], bv=b[1]==null?Infinity:b[1]; return av-bv; });
+  } else {
+    arr.sort((a,b)=> String(a[1]).localeCompare(String(b[1]),"pt-BR",{numeric:true}));
+  }
+  return arr.map(e=>e[0]);
+}
+
+function commentHeadTh(){
+  const th = document.createElement("th"); th.className="sortable"; th.title="Comentários (nº)"; th.textContent="Coment.";
+  const a=document.createElement("span"); a.className="arrow";
+  if(sortKey==="comments"){ a.textContent = sortDir>0?"▲":"▼"; } else { a.textContent="↕"; a.classList.add("idle"); }
+  th.appendChild(a);
+  th.onclick=()=>{ if(sortKey==="comments"){sortDir=-sortDir;} else {sortKey="comments"; sortDir=1;} refresh(); };
+  return th;
+}
+
+function buildHead(){
+  const head = document.getElementById("headRow");
+  const filt = document.getElementById("filterRow");
+  head.textContent=""; filt.textContent="";
+  COLS.forEach(col=>{
+    const th = document.createElement("th");
+    th.className = "sortable" + (col.kind==="money"||col.kind==="pct"||col.kind==="num"?" num":"");
+    th.textContent = col.label;
+    const a=document.createElement("span"); a.className="arrow";
+    if(sortKey===col.key){ a.textContent = sortDir>0?"▲":"▼"; } else { a.textContent="↕"; a.classList.add("idle"); }
+    th.appendChild(a);
+    th.onclick = ()=>{ if(sortKey===col.key){sortDir=-sortDir;} else {sortKey=col.key; sortDir=1;} refresh(); };
+    head.appendChild(th);
+    if(col.key==="nome") head.appendChild(commentHeadTh());
+  });
+  const thAct = document.createElement("th"); thAct.textContent="Ações"; head.appendChild(thAct);
+
+  COLS.forEach(col=>{
+    const th = document.createElement("th");
+    if(!col.noFilter){
+      const opts = col.kind==="cat" ? col.opts.slice() : distinctOptions(col);
+      if(col.kind!=="cat" && filters[col.key] && !opts.includes(filters[col.key])) delete filters[col.key];
+      const sel = document.createElement("select");
+      const blank=document.createElement("option"); blank.value=""; blank.textContent="(todos)"; sel.appendChild(blank);
+      opts.forEach(o=>{ const op=document.createElement("option"); op.value=o; op.textContent=o; sel.appendChild(op); });
+      sel.value = filters[col.key]||"";
+      sel.onchange = ()=>{ if(sel.value) filters[col.key]=sel.value; else delete filters[col.key]; refresh(); };
+      th.appendChild(sel);
+    }
+    filt.appendChild(th);
+    if(col.key==="nome") filt.appendChild(document.createElement("th"));   // comentários (sem filtro)
+  });
+  const clearTh=document.createElement("th");
+  const clr=document.createElement("button"); clr.className="iconbtn"; clr.textContent="Limpar filtros";
+  clr.onclick=()=>{ filters={}; refresh(); };
+  clearTh.appendChild(clr); filt.appendChild(clearTh);
+}
+
+function getFilteredSorted(){
+  let rows = records.filter(r=>{
+    return COLS.every(col=>{
+      const f = filters[col.key];
+      if(!f) return true;
+      if(col.kind==="cat") return col.val(r)===f;
+      return displayStr(col,r)===f;
+    });
+  });
+  if(sortKey==="comments"){
+    rows.sort((a,b)=> (comments(a).length - comments(b).length)*sortDir);
+  } else {
+    const col = COLS.find(c=>c.key===sortKey);
+    if(col){
+      rows.sort((a,b)=>{
+        let va=col.val(a), vb=col.val(b);
+        if(col.kind==="money"||col.kind==="pct"||col.kind==="num"){
+          const an=va==null, bn=vb==null;
+          if(an&&bn) return 0;
+          if(an) return 1;   // indefinidos (sem data) sempre por último
+          if(bn) return -1;
+          return (va-vb)*sortDir;
+        }
+        return String(va).localeCompare(String(vb),"pt-BR",{numeric:true})*sortDir;
+      });
+    }
+  }
+  return rows;
+}
+
+function atrBadge(v){
+  const span=document.createElement("span");
+  span.className="badge";
+  span.style.background = v==="1"?"var(--a1)":v==="2"?"var(--a2)":"var(--a3)";
+  span.textContent=v||"—";
+  return span;
+}
+function stageEl(v){
+  const span=document.createElement("span");
+  const slug = (v||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g,"");
+  span.className="stage s-"+slug;
+  span.textContent=v||"—";
+  return span;
+}
+
+function render(){
+  const tbody=document.getElementById("tbody");
+  const tfoot=document.getElementById("tfoot");
+  const empty=document.getElementById("emptyState");
+  tbody.textContent=""; tfoot.textContent="";
+  const rows = getFilteredSorted();
+
+  if(records.length===0){
+    empty.style.display="block";
+    empty.textContent="Nenhuma oportunidade ainda. Clique em “+ Nova oportunidade” para começar.";
+  } else if(rows.length===0){
+    empty.style.display="block";
+    empty.textContent="Nenhum resultado para os filtros aplicados.";
+  } else {
+    empty.style.display="none";
+  }
+
+  rows.forEach(r=>{
+    const tr=document.createElement("tr");
+    COLS.forEach(col=>{
+      const td=document.createElement("td");
+      if(col.kind==="money"||col.kind==="pct"||col.kind==="num") td.className="num";
+      if(col.key==="auctionId"){ td.className="id"; td.textContent=col.val(r); }
+      else if(col.key==="atratividade"){ td.appendChild(atrBadge(col.val(r))); }
+      else if(col.key==="etapa"){ td.appendChild(stageEl(col.val(r))); }
+      else if(col.key==="lucro"){ const v=col.val(r); td.textContent=money(v); td.classList.add(v>=0?"pos":"neg"); }
+      else if(col.key==="margem"){ const v=col.val(r); td.textContent=fmtPct(v); td.classList.add(v>=0?"pos":"neg"); }
+      else if(col.key==="dias"){ const v=col.val(r); td.textContent = v==null?"—":(v+" d"); if(v!=null&&v<0) td.classList.add("muted"); }
+      else td.textContent = displayStr(col,r);
+      tr.appendChild(td);
+      if(col.key==="nome"){ const tc=document.createElement("td"); tc.appendChild(commentCell(r)); tr.appendChild(tc); }
+    });
+    const tdAct=document.createElement("td");
+    const wrap=document.createElement("div"); wrap.className="rowact";
+    const edit=document.createElement("button"); edit.className="iconbtn"; edit.textContent="Editar"; edit.onclick=()=>openModal(r._id);
+    wrap.appendChild(edit);
+    const href=safeHref(r.link);
+    if(href){ const a=document.createElement("a"); a.className="iconbtn"; a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent="Link"; wrap.appendChild(a); }
+    const del=document.createElement("button"); del.className="iconbtn del"; del.textContent="Excluir"; del.onclick=()=>removeRec(r._id);
+    wrap.appendChild(del);
+    tdAct.appendChild(wrap); tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+  });
+
+  // totals (respect filters)
+  const tot={lance:0,investimento:0,venda:0,lucro:0};
+  rows.forEach(r=>{ const c=calc(r); tot.lance+=c.lance; tot.investimento+=c.investimento; tot.venda+=c.venda; tot.lucro+=c.lucro; });
+  const aggMargem = tot.investimento>0 ? tot.lucro/tot.investimento*100 : 0;
+  const ftr=document.createElement("tr");
+  COLS.forEach((col,i)=>{
+    const td=document.createElement("td");
+    if(col.kind==="money"||col.kind==="pct"||col.kind==="num") td.className="num";
+    if(i===0){ td.textContent = rows.length+" imóvel"+(rows.length!==1?"s":""); }
+    else if(SUM_KEYS[col.key]){ td.textContent=money(tot[col.key]); if(col.key==="lucro") td.classList.add(tot.lucro>=0?"pos":"neg"); }
+    else if(col.key==="margem"){ td.textContent=fmtPct(aggMargem); td.classList.add(aggMargem>=0?"pos":"neg"); }
+    else td.textContent="";
+    ftr.appendChild(td);
+    if(col.key==="nome") ftr.appendChild(document.createElement("td"));   // comentários
+  });
+  const tdF=document.createElement("td"); ftr.appendChild(tdF);
+  tfoot.appendChild(ftr);
+}
+
+/* ---------- modal ---------- */
+let editingId = null;
+const $ = id=>document.getElementById(id);
+
+function fillEtapaSelect(){
+  const sel=$("f_etapa"); sel.textContent="";
+  ETAPAS.forEach(e=>{ const o=document.createElement("option"); o.value=e; o.textContent=e; sel.appendChild(o); });
+}
+function recFromForm(){
+  return {
+    link:$("f_link").value.trim(),
+    nome:$("f_nome").value.trim(),
+    dataLeilao:$("f_data").value,
+    atratividade:$("f_atratividade").value,
+    ocupacao:$("f_ocupacao").value,
+    etapa:$("f_etapa").value,
+    lance:$("f_lance").value, venda:$("f_venda").value,
+    itbiPct:$("f_itbi").value, custasPct:$("f_custas").value, comissaoPct:$("f_comissao").value,
+    reforma:$("f_reforma").value, condominio:$("f_condominio").value, iptu:$("f_iptu").value,
+    desocupacao:$("f_desocupacao").value, outros:$("f_outros").value,
+    obs:$("f_obs").value
+  };
+}
+function updateCalcPreview(){
+  $("f_id").value = auctionId(normalizeUrl($("f_link").value)) || "—";
+  const c = calc(recFromForm());
+  const box=$("calcBox");
+  const items=[
+    ["ITBI", money(c.itbi)],["Custas", money(c.custas)],["Comissão", money(c.comissao)],
+    ["Investimento total", money(c.investimento)],["Lucro", money(c.lucro)],["Margem (s/ invest.)", fmtPct(c.margem)]
+  ];
+  box.textContent="";
+  items.forEach(([k,v],idx)=>{
+    const d=document.createElement("div");
+    const ks=document.createElement("span"); ks.className="k"; ks.textContent=k;
+    const vs=document.createElement("span"); vs.className="v"; vs.textContent=v;
+    if(idx===4) vs.style.color = c.lucro>=0?"var(--pos)":"var(--neg)";
+    if(idx===5) vs.style.color = c.margem>=0?"var(--pos)":"var(--neg)";
+    d.appendChild(ks); d.appendChild(vs); box.appendChild(d);
+  });
+}
+function openModal(id){
+  editingId = id||null;
+  fillEtapaSelect();
+  if(editingId){
+    const r=records.find(x=>x._id===editingId); if(!r) return;
+    $("modalTitle").textContent="Editar oportunidade";
+    $("f_link").value=r.link||""; $("f_nome").value=r.nome||""; $("f_data").value=r.dataLeilao||"";
+    $("f_atratividade").value=r.atratividade||"1"; $("f_ocupacao").value=r.ocupacao||"Não"; $("f_etapa").value=r.etapa||ETAPAS[0];
+    $("f_lance").value=r.lance??""; $("f_venda").value=r.venda??"";
+    $("f_itbi").value=r.itbiPct??3; $("f_custas").value=r.custasPct??1; $("f_comissao").value=r.comissaoPct??5;
+    $("f_reforma").value=r.reforma??0; $("f_condominio").value=r.condominio??0; $("f_iptu").value=r.iptu??0;
+    $("f_desocupacao").value=r.desocupacao??0; $("f_outros").value=r.outros??0; $("f_obs").value=r.obs||"";
+  } else {
+    $("modalTitle").textContent="Nova oportunidade";
+    ["f_link","f_nome","f_data","f_obs"].forEach(i=>$(i).value="");
+    $("f_atratividade").value="1"; $("f_ocupacao").value="Não"; $("f_etapa").value=ETAPAS[0];
+    $("f_lance").value=""; $("f_venda").value="";
+    $("f_itbi").value=3; $("f_custas").value=1; $("f_comissao").value=5;
+    ["f_reforma","f_condominio","f_iptu","f_desocupacao","f_outros"].forEach(i=>$(i).value=0);
+  }
+  updateCalcPreview();
+  checkDuplicate();
+  $("overlay").classList.add("open");
+  $("f_link").focus();
+}
+function closeModal(){ $("overlay").classList.remove("open"); editingId=null; }
+
+function findDuplicateLink(link, excludeId){
+  const id = auctionId(link);
+  if(!id) return null;
+  return records.find(r=> r._id!==excludeId && auctionId(r.link)===id) || null;
+}
+function checkDuplicate(){
+  const dup = findDuplicateLink($("f_link").value, editingId);
+  const el = $("f_dup");
+  $("f_id").classList.toggle("err", !!dup);
+  if(dup){
+    el.style.display="block";
+    el.textContent = "⚠ Já cadastrado: "+auctionId(dup.link)+" — "+(dup.nome||"sem nome");
+  } else {
+    el.style.display="none"; el.textContent="";
+  }
+}
+function onLinkChange(){
+  const link=$("f_link").value;
+  $("f_id").value = auctionId(normalizeUrl(link)) || "—";
+  if(!$("f_nome").value.trim()){ const n=nameFromUrl(link); if(n) $("f_nome").value=n; }
+  checkDuplicate();
+  updateCalcPreview();
+}
+
+function saveForm(){
+  const data = recFromForm();
+  // validation
+  const missing=[];
+  if(!data.link) missing.push("Link");
+  if(!data.nome) missing.push("Nome do imóvel");
+  if(!data.dataLeilao) missing.push("Data do leilão");
+  if(!(num(data.lance)>0)) missing.push("Lance");
+  if(!(num(data.venda)>0)) missing.push("Valor de venda");
+  if(missing.length){ alert("Preencha: "+missing.join(", ")); return; }
+
+  const dup = findDuplicateLink(data.link, editingId);
+  if(dup){
+    if(!confirm("⚠ Já existe uma oportunidade com este leilão.\n\nID: "+auctionId(dup.link)+"\nImóvel: "+(dup.nome||"sem nome")+"\n\nCadastrar mesmo assim?")) return;
+  }
+
+  if(editingId){
+    const r=records.find(x=>x._id===editingId);
+    Object.assign(r,data);
+  } else {
+    records.push(Object.assign({_id:newId()},data));
+  }
+  save(); refresh(); closeModal();
+}
+function removeRec(id){
+  const r=records.find(x=>x._id===id);
+  if(!confirm("Excluir \""+(r&&r.nome||"esta oportunidade")+"\"? Esta ação não pode ser desfeita.")) return;
+  records = records.filter(x=>x._id!==id);
+  save(); refresh();
+}
+
+/* ---------- export / import ---------- */
+function exportJSON(){
+  const blob = new Blob([JSON.stringify(records,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="pml-leiloes-backup.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function importJSON(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!Array.isArray(data)) throw new Error("Formato inválido (esperado uma lista).");
+      if(!confirm("Importar "+data.length+" registro(s)? Isso substitui os dados atuais.")) return;
+      records = data.map(r=> r._id ? r : Object.assign({_id:newId()},r));
+      save(); refresh();
+    }catch(e){ alert("Falha ao importar: "+e.message); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- comentários ---------- */
+let cmtRecordId = null;
+function comments(r){ return Array.isArray(r.comments) ? r.comments : []; }
+
+function relativeTime(ts){
+  const diff = Date.now() - ts;
+  if(!isFinite(diff)) return "";
+  const s = Math.floor(diff/1000);
+  if(s < 60) return "agora";
+  const m = Math.floor(s/60); if(m < 60) return m+"min";
+  const h = Math.floor(m/60); if(h < 24) return h+"h";
+  const d = Math.floor(h/24); if(d < 30) return d+"d";
+  const dt = new Date(ts), p = n=>String(n).padStart(2,"0");
+  return p(dt.getDate())+"/"+p(dt.getMonth()+1)+"/"+dt.getFullYear();
+}
+
+function commentCell(r){
+  const n = comments(r).length;
+  const btn = document.createElement("button");
+  btn.className = "cmt-btn" + (n===0?" empty":"");
+  btn.title = n===0 ? "Sem comentários — clique para adicionar" : n+" comentário(s)";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("fill","none");
+  svg.setAttribute("stroke","currentColor"); svg.setAttribute("stroke-width","2");
+  svg.setAttribute("stroke-linecap","round"); svg.setAttribute("stroke-linejoin","round");
+  const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d","M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8 8.38 8.38 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5z");
+  svg.appendChild(path);
+  const cnt = document.createElement("span"); cnt.className="cnt"; cnt.textContent = n;
+  btn.appendChild(svg); btn.appendChild(cnt);
+  btn.onclick = ()=>openComments(r._id);
+  return btn;
+}
+
+function openComments(id){ cmtRecordId = id; renderCommentsPanel(); $("cmtOv").classList.add("open"); $("cmtInput").focus(); }
+function closeComments(){ $("cmtOv").classList.remove("open"); cmtRecordId = null; }
+
+function renderCommentsPanel(){
+  const r = records.find(x=>x._id===cmtRecordId);
+  if(!r) return;
+  $("cmtTitle").textContent = r.nome || "Oportunidade";
+  const list = comments(r);
+  $("cmtSub").textContent = list.length===0 ? "Nenhum comentário"
+    : (list.length + (list.length===1 ? " comentário" : " comentários"));
+  const box = $("cmtList"); box.textContent="";
+  if(list.length===0){
+    const e=document.createElement("div"); e.className="cmt-empty"; e.textContent="Seja o primeiro a comentar.";
+    box.appendChild(e); return;
+  }
+  list.slice().sort((a,b)=> b.ts - a.ts).forEach(c=>{
+    const item=document.createElement("div"); item.className="cmt";
+    const top=document.createElement("div"); top.className="cmt-top";
+    const av=document.createElement("div"); av.className="avatar"; av.textContent="EU";
+    const who=document.createElement("span"); who.className="cmt-who"; who.textContent="Você";
+    const when=document.createElement("span"); when.className="cmt-when"; when.textContent="· "+relativeTime(c.ts);
+    const del=document.createElement("button"); del.className="cmt-del"; del.textContent="Excluir"; del.onclick=()=>deleteComment(c.id);
+    top.appendChild(av); top.appendChild(who); top.appendChild(when); top.appendChild(del);
+    const txt=document.createElement("div"); txt.className="cmt-text"; txt.textContent=c.text;
+    item.appendChild(top); item.appendChild(txt);
+    box.appendChild(item);
+  });
+}
+
+function addComment(){
+  const r = records.find(x=>x._id===cmtRecordId);
+  if(!r) return;
+  const text = $("cmtInput").value.trim();
+  if(!text) return;
+  if(!Array.isArray(r.comments)) r.comments = [];
+  r.comments.push({ id:newId(), text:text, ts:Date.now() });
+  $("cmtInput").value="";
+  save(); renderCommentsPanel(); render();
+}
+function deleteComment(cid){
+  const r = records.find(x=>x._id===cmtRecordId);
+  if(!r || !Array.isArray(r.comments)) return;
+  if(!confirm("Excluir este comentário?")) return;
+  r.comments = r.comments.filter(c=>c.id!==cid);
+  save(); renderCommentsPanel(); render();
+}
+
+/* ================= MÓDULO 2 — LEILÕES RFB (SCREENING) ================= */
+const RFB_KEY = "pml_rfb_v1";
+const RFB_CATS = ["Eletrônicos","Veículos","Informática","Vestuário","Eletrodomésticos","Diversos"];
+const RFB_DECISOES = ["A avaliar","Vou dar lance","Proposta feita","Arrematado","Descartado"];
+
+let rfbRecords = [];
+let rfbSortKey = "dias", rfbSortDir = 1;
+let rfbFilters = {};
+let rfbEditingId = null;
+
+/* Storage da RFB via IndexedDB (localStorage estourava a quota com muitos lotes) */
+let rfbDB=null;
+function rfbOpenDB(){
+  return new Promise((resolve)=>{
+    try{
+      const req=indexedDB.open("pml_leiloes_db",1);
+      req.onupgradeneeded=()=>{ const db=req.result; if(!db.objectStoreNames.contains("kv")) db.createObjectStore("kv"); };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);
+    }catch(e){ resolve(null); }
+  });
+}
+function rfbSaveIDB(){
+  return new Promise((resolve)=>{
+    if(!rfbDB){ resolve(false); return; }
+    try{
+      const tx=rfbDB.transaction("kv","readwrite");
+      tx.objectStore("kv").put(rfbRecords,"rfb");
+      tx.oncomplete=()=>resolve(true);   // só confirma quando a transação COMPLETA
+      tx.onerror=()=>resolve(false); tx.onabort=()=>resolve(false);
+    }catch(e){ resolve(false); }
+  });
+}
+function rfbLoadIDB(){
+  return new Promise((resolve)=>{
+    if(!rfbDB){ resolve(null); return; }
+    try{ const req=rfbDB.transaction("kv","readonly").objectStore("kv").get("rfb");
+      req.onsuccess=()=>resolve(Array.isArray(req.result)?req.result:null);
+      req.onerror=()=>resolve(null);
+    }catch(e){ resolve(null); }
+  });
+}
+async function rfbInit(){
+  rfbDB = await rfbOpenDB();
+  let recs = await rfbLoadIDB();
+  if(!recs || !recs.length){   // migra a base antiga do localStorage e libera a quota
+    try{ const ls=JSON.parse(localStorage.getItem(RFB_KEY)||"[]"); if(Array.isArray(ls) && ls.length){ recs=ls; rfbRecords=ls; const ok=await rfbSaveIDB(); if(ok){ try{ localStorage.removeItem(RFB_KEY); }catch(_){} } } }catch(_){}
+  }
+  rfbRecords = Array.isArray(recs)?recs:[];
+  let mig=false;
+  rfbRecords.forEach(r=>{ if(r.decisao==="Interessante"){ if(!r.atratividade) r.atratividade="1"; r.decisao="A avaliar"; mig=true; } });
+  if(mig) rfbSave();
+}
+function rfbSave(){
+  if(rfbDB){ rfbSaveIDB().then(ok=>{ if(ok){ try{ localStorage.removeItem(RFB_KEY); }catch(e){} } }); return; }
+  try{ localStorage.setItem(RFB_KEY, JSON.stringify(rfbRecords)); }
+  catch(e){ alert("Não consegui salvar (RFB): "+e.message); }
+}
+
+function rfbCalc(r){
+  const lance = num(r.lanceMin);
+  const revenda = num(r.revenda);
+  const potencial = revenda - lance;
+  const icms = lance * num(r.icmsPct)/100;
+  const retirada = num(r.retirada);
+  const custoTotal = lance + icms + retirada;
+  const margem = custoTotal>0 ? (revenda - custoTotal)/custoTotal*100 : 0;
+  const temCusto = (num(r.icmsPct)>0 || num(r.retirada)>0);
+  return {lance, revenda, potencial, icms, retirada, custoTotal, margem, temCusto};
+}
+
+const RFB_COLS = [
+  {key:"lote",        label:"Lote",           kind:"text",  val:r=>resumoLote(r)},
+  {key:"categoria",   label:"Categoria",      kind:"text", val:r=>r.categoria||""},
+  {key:"unidade",     label:"Unidade (UF)",   kind:"text",  val:r=>r.unidade||""},
+  {key:"lanceMin",    label:"Lance mín.",     kind:"money", val:r=>rfbCalc(r).lance},
+  {key:"revenda",     label:"Revenda estim.", kind:"money", val:r=>rfbCalc(r).revenda},
+  {key:"potencial",   label:"Potencial",      kind:"money", noFilter:true, val:r=>rfbCalc(r).potencial},
+  {key:"atratividade",label:"Atrativ.",       kind:"cat", opts:["1","2","3"], val:r=>String(r.atratividade||"")},
+  {key:"decisao",     label:"Decisão",        kind:"cat", opts:RFB_DECISOES, val:r=>r.decisao||""},
+  {key:"prazo",       label:"Prazo propostas",kind:"date",  val:r=>r.prazo||""},
+  {key:"dias",        label:"Dias até",       kind:"num",   val:r=>diasAte(r.prazo)},
+];
+const RFB_SUM = {lanceMin:1, revenda:1, potencial:1};
+
+function rfbDisplay(col,r){
+  const v = col.val(r);
+  switch(col.kind){
+    case "money": return money(v);
+    case "date": return fmtDate(v);
+    case "num": return v==null?"—":(v+" d");
+    default: return escTxt(v);
+  }
+}
+function rfbDistinct(col){
+  const seen = new Map();
+  rfbRecords.forEach(r=>{ const d=rfbDisplay(col,r); if(!seen.has(d)) seen.set(d, col.val(r)); });
+  const arr=[...seen.entries()];
+  if(col.kind==="money"||col.kind==="num"){ arr.sort((a,b)=>{const av=a[1]==null?Infinity:a[1],bv=b[1]==null?Infinity:b[1];return av-bv;}); }
+  else { arr.sort((a,b)=> String(a[1]).localeCompare(String(b[1]),"pt-BR",{numeric:true})); }
+  return arr.map(e=>e[0]);
+}
+function rfbRefresh(){ rfbBuildHead(); rfbRender(); }
+
+function rfbBuildHead(){
+  const head=document.getElementById("rfbHeadRow"), filt=document.getElementById("rfbFilterRow");
+  head.textContent=""; filt.textContent="";
+  const _flt=rfbActiveFiltered();
+  const selTh=document.createElement("th"); selTh.className="selcol";
+  const selAll=document.createElement("input"); selAll.type="checkbox"; selAll.title="Selecionar todos os filtrados";
+  selAll.checked=_flt.length>0 && _flt.every(r=>rfbSel.has(r._id));
+  selAll.onclick=()=>{ if(selAll.checked) _flt.forEach(r=>rfbSel.add(r._id)); else _flt.forEach(r=>rfbSel.delete(r._id)); rfbRerenderAll(); };
+  selTh.appendChild(selAll); head.appendChild(selTh);
+  const selFiltTh=document.createElement("th"); selFiltTh.className="selcol"; filt.appendChild(selFiltTh);
+  RFB_COLS.forEach(col=>{
+    const th=document.createElement("th");
+    th.className="sortable"+(col.kind==="money"||col.kind==="num"?" num":"");
+    th.textContent=col.label;
+    const a=document.createElement("span"); a.className="arrow";
+    if(rfbSortKey===col.key){ a.textContent=rfbSortDir>0?"▲":"▼"; } else { a.textContent="↕"; a.classList.add("idle"); }
+    th.appendChild(a);
+    th.onclick=()=>{ if(rfbSortKey===col.key){rfbSortDir=-rfbSortDir;} else {rfbSortKey=col.key; rfbSortDir=1;} rfbRefresh(); };
+    head.appendChild(th);
+  });
+  const thIcs=document.createElement("th"); thIcs.textContent="📅"; thIcs.title="Lembrete (.ics)"; head.appendChild(thIcs);
+  const thAct=document.createElement("th"); thAct.textContent="Ações"; head.appendChild(thAct);
+
+  RFB_COLS.forEach(col=>{
+    const th=document.createElement("th");
+    if(!col.noFilter){
+      const opts = col.kind==="cat" ? col.opts.slice() : rfbDistinct(col);
+      if(col.kind!=="cat" && rfbFilters[col.key] && !opts.includes(rfbFilters[col.key])) delete rfbFilters[col.key];
+      const sel=document.createElement("select");
+      const blank=document.createElement("option"); blank.value=""; blank.textContent="(todos)"; sel.appendChild(blank);
+      opts.forEach(o=>{ const op=document.createElement("option"); op.value=o; op.textContent=o; sel.appendChild(op); });
+      sel.value=rfbFilters[col.key]||"";
+      sel.onchange=()=>{ if(sel.value) rfbFilters[col.key]=sel.value; else delete rfbFilters[col.key]; rfbRefresh(); };
+      th.appendChild(sel);
+    }
+    filt.appendChild(th);
+  });
+  filt.appendChild(document.createElement("th"));   // 📅 (sem filtro)
+  const clearTh=document.createElement("th");
+  const clr=document.createElement("button"); clr.className="iconbtn"; clr.textContent="Limpar filtros";
+  clr.onclick=()=>{ rfbFilters={}; rfbRefresh(); };
+  clearTh.appendChild(clr); filt.appendChild(clearTh);
+}
+
+function rfbFilteredSorted(){
+  let rows=rfbRecords.filter(r=> rfbEditalPass(r) && RFB_COLS.every(col=>{
+    const f=rfbFilters[col.key];
+    if(!f) return true;
+    if(col.kind==="cat") return col.val(r)===f;
+    return rfbDisplay(col,r)===f;
+  }));
+  const col=RFB_COLS.find(c=>c.key===rfbSortKey);
+  if(col){
+    rows.sort((a,b)=>{
+      let va=col.val(a), vb=col.val(b);
+      if(col.kind==="money"||col.kind==="num"){
+        const an=va==null,bn=vb==null;
+        if(an&&bn) return 0; if(an) return 1; if(bn) return -1;
+        return (va-vb)*rfbSortDir;
+      }
+      return String(va).localeCompare(String(vb),"pt-BR",{numeric:true})*rfbSortDir;
+    });
+  }
+  return rows;
+}
+
+function rfbDecEl(v){
+  const span=document.createElement("span");
+  const slug=(v||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g,"");
+  span.className="dec d-"+slug; span.textContent=v||"—"; return span;
+}
+function rfbUrgClass(r){
+  if(r.decisao==="Descartado"||r.decisao==="Arrematado") return "";
+  const d=diasAte(r.prazo);
+  if(d==null||d<0) return "";
+  if(d<=2) return "urg2";
+  if(d<=7) return "urg7";
+  return "";
+}
+
+function rfbRender(){
+  const tbody=document.getElementById("rfbTbody"), tfoot=document.getElementById("rfbTfoot"), empty=document.getElementById("rfbEmpty");
+  tbody.textContent=""; tfoot.textContent="";
+  const rows=rfbFilteredSorted();
+  if(rfbRecords.length===0){ empty.style.display="block"; empty.textContent="Nenhum lote ainda. Clique em “+ Novo lote” para começar."; }
+  else if(rows.length===0){ empty.style.display="block"; empty.textContent="Nenhum resultado para os filtros aplicados."; }
+  else { empty.style.display="none"; }
+
+  rows.forEach(r=>{
+    const tr=document.createElement("tr");
+    const urg=rfbUrgClass(r); if(urg) tr.className=urg;
+    const tdSel=document.createElement("td"); tdSel.className="selcol";
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=rfbSel.has(r._id);
+    cb.onclick=()=>{ if(cb.checked) rfbSel.add(r._id); else rfbSel.delete(r._id); rfbBuildBulkBar(); };
+    tdSel.appendChild(cb); tr.appendChild(tdSel);
+    RFB_COLS.forEach(col=>{
+      const td=document.createElement("td");
+      if(col.kind==="money"||col.kind==="num") td.className="num";
+      if(col.key==="atratividade"){ td.appendChild(atrBadge(col.val(r))); }
+      else if(col.key==="decisao"){ td.appendChild(rfbDecEl(col.val(r))); }
+      else if(col.key==="potencial"){ const v=col.val(r); td.textContent=money(v); td.classList.add(v>=0?"pos":"neg"); }
+      else if(col.key==="dias"){ const v=col.val(r); td.textContent=v==null?"—":(v+" d"); if(v!=null&&v<0) td.classList.add("muted"); }
+      else td.textContent=rfbDisplay(col,r);
+      tr.appendChild(td);
+    });
+    const tdIcs=document.createElement("td");
+    const ics=document.createElement("button"); ics.className="icsbtn"; ics.textContent="📅"; ics.title="Baixar lembrete (.ics) do prazo";
+    ics.onclick=()=>rfbMakeIcs(r);
+    tdIcs.appendChild(ics); tr.appendChild(tdIcs);
+    const tdAct=document.createElement("td");
+    const wrap=document.createElement("div"); wrap.className="rowact";
+    const edit=document.createElement("button"); edit.className="iconbtn"; edit.textContent="Editar"; edit.onclick=()=>rfbOpenModal(r._id); wrap.appendChild(edit);
+    const href=safeHref(r.link);
+    if(href){ const a=document.createElement("a"); a.className="iconbtn"; a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent="Anúncio"; wrap.appendChild(a); }
+    const del=document.createElement("button"); del.className="iconbtn del"; del.textContent="Excluir"; del.onclick=()=>rfbRemove(r._id); wrap.appendChild(del);
+    tdAct.appendChild(wrap); tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+  });
+
+  const tot={lanceMin:0,revenda:0,potencial:0};
+  rows.forEach(r=>{ const c=rfbCalc(r); tot.lanceMin+=c.lance; tot.revenda+=c.revenda; tot.potencial+=c.potencial; });
+  const ftr=document.createElement("tr");
+  ftr.appendChild(document.createElement("td")); // selcol
+  RFB_COLS.forEach((col,i)=>{
+    const td=document.createElement("td");
+    if(col.kind==="money"||col.kind==="num") td.className="num";
+    if(i===0){ td.textContent=rows.length+" lote"+(rows.length!==1?"s":""); }
+    else if(RFB_SUM[col.key]){ td.textContent=money(tot[col.key]); if(col.key==="potencial") td.classList.add(tot.potencial>=0?"pos":"neg"); }
+    else td.textContent="";
+    ftr.appendChild(td);
+  });
+  ftr.appendChild(document.createElement("td")); // 📅
+  ftr.appendChild(document.createElement("td")); // ações
+  tfoot.appendChild(ftr);
+
+  rfbUpdateRadar();
+  rfbBuildBulkBar();
+}
+
+function rfbUpdateRadar(){
+  const el=document.getElementById("rfbRadar");
+  if(rfbRecords.length===0){ el.style.display="none"; return; }
+  const soon=rfbRecords.filter(r=>{
+    if(r.decisao==="Descartado"||r.decisao==="Arrematado") return false;
+    const d=diasAte(r.prazo); return d!=null && d>=0 && d<=7;
+  });
+  const props=rfbRecords.filter(r=> r.decisao==="Proposta feita");
+  el.style.display="block"; el.textContent="";
+  if(soon.length===0 && props.length===0){ el.className="radar none"; el.textContent="✓ Nenhum prazo de propostas nos próximos 7 dias."; return; }
+  el.className="radar";
+  if(soon.length){
+    const grupos=new Map();
+    soon.forEach(r=>{
+      const k=r.edle||"__manual__";
+      if(!grupos.has(k)) grupos.set(k,{label:(r.edle?(r.unidade||r.edital||r.edle):"Lançados à mão"), prazo:r.prazo, count:0});
+      grupos.get(k).count++;
+    });
+    const arr=[...grupos.values()].sort((a,b)=>diasAte(a.prazo)-diasAte(b.prazo));
+    const main=document.createElement("div");
+    main.textContent="⏰ "+soon.length+" lote(s) com prazo nos próximos 7 dias:";
+    el.appendChild(main);
+    const sub=document.createElement("div"); sub.style.marginTop="4px"; sub.style.fontWeight="400";
+    sub.textContent=arr.map(g=>{ const d=diasAte(g.prazo); return g.label+" — "+g.count+" lote"+(g.count!==1?"s":"")+" ("+(d===0?"hoje":"em "+d+"d")+")"; }).join("   ·   ");
+    el.appendChild(sub);
+    const acionar=soon.filter(r=> r.atratividade==="1"||r.atratividade==="2"||r.decisao==="Vou dar lance").length;
+    if(acionar){
+      const fl=document.createElement("div"); fl.style.marginTop="5px"; fl.style.fontWeight="700";
+      fl.textContent="🎯 "+acionar+" na sua shortlist (nota 1–2 / vou dar lance) com prazo próximo.";
+      el.appendChild(fl);
+    }
+  }
+  if(props.length){
+    const withS=props.filter(r=>r.sessao).sort((a,b)=>(diasAte(a.sessao)==null?1e9:diasAte(a.sessao))-(diasAte(b.sessao)==null?1e9:diasAte(b.sessao)));
+    const pl=document.createElement("div"); pl.style.marginTop=(soon.length?"6px":"0"); pl.style.fontWeight="700"; pl.style.color="#3a4db8";
+    let txt="📌 "+props.length+" proposta(s) feita(s)";
+    if(withS.length){ const d=diasAte(withS[0].sessao); txt+=" — próxima sessão de lances: "+fmtDate(withS[0].sessao)+(d!=null?(" ("+(d<0?"já passou":d===0?"hoje":"em "+d+"d")+")"):""); }
+    pl.textContent=txt;
+    if(withS.length){ const b=document.createElement("button"); b.className="ed-chip"; b.style.marginLeft="8px"; b.textContent="📅 Baixar sessões (.ics)"; b.onclick=rfbIcsTodasSessoes; pl.appendChild(b); }
+    el.appendChild(pl);
+  }
+}
+
+/* ----- lembrete .ics ----- */
+function icsEsc(s){ return String(s==null?"":s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n"); }
+function icsDatePlus1(iso){
+  const d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+1);
+  const p=n=>String(n).padStart(2,"0");
+  return ""+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate());
+}
+function icsNow(){ return new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,""); }
+function slugLote(r){ return (r.lote||"lote").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase().slice(0,40)||"lote"; }
+// Monta um VEVENT a partir de uma data ("yyyy-mm-dd") ou data-hora ("yyyy-mm-dd HH:MM")
+function icsVevent(r, when, prefixo){
+  const m=String(when||"").trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if(!m) return null;
+  const out=["BEGIN:VEVENT","UID:"+(r._id||"lote")+"-"+prefixo.slice(0,3).toLowerCase()+"@pml-leiloes","DTSTAMP:"+icsNow()];
+  if(m[4]){ const s=m[1]+m[2]+m[3]+"T"+m[4]+m[5]+"00"; const eh=String((Number(m[4])+1)%24).padStart(2,"0"); out.push("DTSTART:"+s,"DTEND:"+m[1]+m[2]+m[3]+"T"+eh+m[5]+"00"); }
+  else { out.push("DTSTART;VALUE=DATE:"+m[1]+m[2]+m[3],"DTEND;VALUE=DATE:"+icsDatePlus1(m[1]+"-"+m[2]+"-"+m[3])); }
+  const sum=prefixo+": "+(r.lote||"lote");
+  out.push("SUMMARY:"+icsEsc(sum),"DESCRIPTION:"+icsEsc("Lance mínimo: "+money(num(r.lanceMin))+(num(r.minhaProposta)>0?(" · minha proposta: "+money(num(r.minhaProposta))):"")+" · "+(r.unidade||"-")+(r.link?(" · "+r.link):"")));
+  if(r.link) out.push("URL:"+r.link);
+  out.push("BEGIN:VALARM","TRIGGER:-P1D","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(sum),"END:VALARM","END:VEVENT");
+  return out;
+}
+function icsDownload(name, vevents){
+  if(!vevents.length){ alert("Nada para gerar."); return; }
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//PML Leiloes//RFB//PT-BR","CALSCALE:GREGORIAN"].concat(vevents).concat(["END:VCALENDAR"]);
+  const blob=new Blob([lines.join("\r\n")],{type:"text/calendar;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function sessaoWhen(r){
+  if(r.sessao && r.sessaoHora) return r.sessao+" "+r.sessaoHora;   // hora manual tem prioridade
+  if(r.sessaoDt && /\d{1,2}:\d{2}/.test(r.sessaoDt)) return r.sessaoDt;  // hora vinda da importação
+  return r.sessaoDt||r.sessao||"";
+}
+function rfbIcsSessao(r){
+  const when=sessaoWhen(r);
+  if(!when){ alert("Este lote não tem data de sessão de lances."); return; }
+  const ev=icsVevent(r, when, "Sessão de lances RFB"); if(ev) icsDownload("sessao-rfb-"+slugLote(r)+".ics", ev);
+}
+function rfbIcsTodasSessoes(){
+  const props=rfbRecords.filter(r=> r.decisao==="Proposta feita" && sessaoWhen(r));
+  if(!props.length){ alert("Nenhuma proposta feita com data de sessão."); return; }
+  const evs=[]; props.forEach(r=>{ const e=icsVevent(r, sessaoWhen(r), "Sessão de lances RFB"); if(e) evs.push(...e); });
+  icsDownload("sessoes-rfb-propostas.ics", evs);
+}
+function rfbMakeIcs(r){
+  // já tem proposta + sessão -> lembra a SESSÃO; senão, o prazo de propostas
+  if(r.decisao==="Proposta feita" && (r.sessaoDt||r.sessao)){ rfbIcsSessao(r); return; }
+  if(!r.prazo){ alert("Defina o 'Prazo de propostas' deste lote para gerar o lembrete."); return; }
+  const ev=icsVevent(r, r.prazo, "Prazo RFB"); if(ev) icsDownload("prazo-rfb-"+slugLote(r)+".ics", ev);
+}
+
+/* ----- formulário RFB ----- */
+function rfbFillSelect(id, arr){ const sel=$(id); sel.textContent=""; arr.forEach(v=>{ const o=document.createElement("option"); o.value=v; o.textContent=v; sel.appendChild(o); }); }
+function rfbRecFromForm(){
+  return {
+    link:$("r_link").value.trim(), lote:$("r_lote").value.trim(), unidade:$("r_unidade").value.trim(),
+    categoria:$("r_categoria").value, atratividade:$("r_atrat").value, decisao:$("r_decisao").value,
+    prazo:$("r_prazo").value, sessao:$("r_sessao").value,
+    lanceMin:$("r_lance").value, revenda:$("r_revenda").value,
+    icmsPct:$("r_icms").value, retirada:$("r_retirada").value, obs:$("r_obs").value
+  };
+}
+function rfbUpdatePreview(){
+  const c=rfbCalc(rfbRecFromForm());
+  const box=$("rfbCalcBox"); box.textContent="";
+  const items=[
+    ["Potencial bruto", money(c.potencial)],
+    ["Custo total"+(c.temCusto?"":" (s/ ICMS)"), money(c.custoTotal)],
+    ["Margem", c.temCusto?fmtPct(c.margem):"— (preencha ICMS)"]
+  ];
+  items.forEach(([k,v],idx)=>{
+    const d=document.createElement("div");
+    const ks=document.createElement("span"); ks.className="k"; ks.textContent=k;
+    const vs=document.createElement("span"); vs.className="v"; vs.textContent=v;
+    if(idx===0) vs.style.color=c.potencial>=0?"var(--pos)":"var(--neg)";
+    if(idx===2 && c.temCusto) vs.style.color=c.margem>=0?"var(--pos)":"var(--neg)";
+    d.appendChild(ks); d.appendChild(vs); box.appendChild(d);
+  });
+}
+function rfbOpenModal(id){
+  rfbEditingId=id||null;
+  rfbFillSelect("r_categoria", RFB_CATS);
+  rfbFillSelect("r_decisao", RFB_DECISOES);
+  if(rfbEditingId){
+    const r=rfbRecords.find(x=>x._id===rfbEditingId); if(!r) return;
+    $("rfbModalTitle").textContent="Editar lote";
+    $("r_link").value=r.link||""; $("r_lote").value=r.lote||""; $("r_unidade").value=r.unidade||"";
+    $("r_categoria").value=r.categoria||RFB_CATS[0]; $("r_atrat").value=r.atratividade||"1"; $("r_decisao").value=r.decisao||RFB_DECISOES[0];
+    $("r_prazo").value=r.prazo||""; $("r_sessao").value=r.sessao||"";
+    $("r_lance").value=r.lanceMin??""; $("r_revenda").value=r.revenda??"";
+    $("r_icms").value=r.icmsPct??""; $("r_retirada").value=r.retirada??""; $("r_obs").value=r.obs||"";
+  } else {
+    $("rfbModalTitle").textContent="Novo lote";
+    ["r_link","r_lote","r_unidade","r_prazo","r_sessao","r_lance","r_revenda","r_icms","r_retirada","r_obs"].forEach(i=>$(i).value="");
+    $("r_categoria").value=RFB_CATS[0]; $("r_atrat").value="1"; $("r_decisao").value=RFB_DECISOES[0];
+  }
+  rfbUpdatePreview();
+  $("rfbOverlay").classList.add("open");
+  $("r_lote").focus();
+}
+function rfbCloseModal(){ $("rfbOverlay").classList.remove("open"); rfbEditingId=null; }
+function rfbSaveForm(){
+  const data=rfbRecFromForm();
+  if(!data.lote){ alert("Preencha o Lote / título."); return; }
+  if(rfbEditingId){ const r=rfbRecords.find(x=>x._id===rfbEditingId); Object.assign(r,data); }
+  else { rfbRecords.push(Object.assign({_id:newId()},data)); }
+  rfbSave(); rfbRefresh(); rfbCloseModal();
+}
+function rfbRemove(id){
+  const r=rfbRecords.find(x=>x._id===id);
+  if(!confirm("Excluir \""+(r&&r.lote||"este lote")+"\"?")) return;
+  rfbRecords=rfbRecords.filter(x=>x._id!==id); rfbSave(); rfbBuildEditalMenu(); rfbRefresh();
+}
+function rfbExport(){
+  const blob=new Blob([JSON.stringify(rfbRecords,null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="pml-rfb-backup.json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function rfbImport(file){
+  const reader=new FileReader();
+  reader.onload=()=>{ try{
+    const data=JSON.parse(reader.result);
+    if(!Array.isArray(data)) throw new Error("Formato inválido (esperado uma lista).");
+    if(!confirm("Importar "+data.length+" lote(s)? Isso substitui os dados de RFB atuais.")) return;
+    rfbRecords=data.map(r=> r._id ? r : Object.assign({_id:newId()},r));
+    rfbSave(); rfbRefresh();
+  }catch(e){ alert("Falha ao importar: "+e.message); } };
+  reader.readAsText(file);
+}
+
+/* ----- galeria de underwriting (RFB) ----- */
+let rfbCurrentView = "tabela";
+let galState = { categoria:"", unidade:"", decisao:"", atratividade:"", search:"", foto:"", ocultarDesc:true, soProposta:false, sortBy:"prazo", sortDir:1 };
+let lbState = { id:null, imgs:[], idx:0 };
+let galLastIdx = -1, galRenderedRows = [];
+function galSelectRange(idx){
+  if(galLastIdx<0) galLastIdx=idx;
+  const a=Math.min(galLastIdx,idx), b=Math.max(galLastIdx,idx);
+  for(let i=a;i<=b;i++){ const rr=galRenderedRows[i]; if(rr) rfbSel.add(rr._id); }
+  galLastIdx=idx; rfbGalRender();
+}
+let currentTab = "apto";
+const UI_KEY = "pml_ui_v1";
+function saveUI(){ try{ localStorage.setItem(UI_KEY, JSON.stringify({ tab: currentTab, rfbView: rfbCurrentView })); }catch(e){} }
+function loadUI(){ try{ const o=JSON.parse(localStorage.getItem(UI_KEY)); if(o){ if(o.rfbView==="galeria"||o.rfbView==="tabela") rfbCurrentView=o.rfbView; return o.tab==="rfb"?"rfb":"apto"; } }catch(e){} return "apto"; }
+
+function rfbShowView(which){
+  rfbCurrentView = which;
+  const isGal = which==="galeria";
+  document.getElementById("rfbTableView").style.display = isGal ? "none" : "block";
+  document.getElementById("rfbGalleryView").style.display = isGal ? "block" : "none";
+  $("rfbViewTabela").classList.toggle("active", !isGal);
+  $("rfbViewGaleria").classList.toggle("active", isGal);
+  rfbBuildEditalMenu();
+  if(isGal){ rfbBuildGalFilters(); rfbGalRender(); } else rfbRefresh();
+  saveUI();
+}
+
+/* ----- menu de editais (filtro global: vale para tabela E galeria) ----- */
+let rfbSelEditais = new Set();
+function rfbEditalPass(r){ return !rfbSelEditais.size || rfbSelEditais.has(r.edle||"__manual__"); }
+function rfbRerenderActive(){ if(rfbCurrentView==="galeria") rfbGalRender(); else rfbRefresh(); }
+function rfbBuildEditalMenu(){ const bar=document.getElementById("rfbEditalBar"); if(bar) bar.style.display="none"; }
+function galEditalOptions(){
+  const m=new Map();
+  rfbRecords.forEach(r=>{ const k=r.edle||"__manual__"; if(!m.has(k)) m.set(k,{label:(r.edle?((r.unidade||r.edital||"Edital")+" · "+r.edle):"Lançados à mão"),count:0}); m.get(k).count++; });
+  return [...m.entries()].sort((a,b)=>a[1].label.localeCompare(b[1].label,"pt-BR"));
+}
+
+/* ----- seleção múltipla + ações em lote (tabela e galeria) ----- */
+let rfbSel = new Set();
+function rfbActiveFiltered(){ return rfbCurrentView==="galeria" ? galFiltered() : rfbFilteredSorted(); }
+function rfbRerenderAll(){ rfbBuildBulkBar(); rfbRerenderActive(); }
+function mkChip(txt, fn){ const b=document.createElement("button"); b.className="ed-chip"; b.textContent=txt; b.onclick=fn; return b; }
+function rfbBuildBulkBar(){
+  const bar=document.getElementById("rfbBulkBar"); if(!bar) return; bar.textContent="";
+  if(rfbRecords.length===0){ bar.style.display="none"; return; }
+  bar.style.display="flex";
+  const filtered=rfbActiveFiltered(), M=filtered.length, N=rfbSel.size;
+  const lab=document.createElement("span"); lab.className="blab"; lab.textContent="Seleção:"; bar.appendChild(lab);
+  bar.appendChild(mkChip("Selecionar filtrados ("+M+")", ()=>{ filtered.forEach(r=>rfbSel.add(r._id)); rfbRerenderAll(); }));
+  if(rfbCurrentView==="galeria"){ const h=document.createElement("span"); h.style.cssText="font-size:11px;color:var(--muted)"; h.textContent="ou Ctrl/Shift+clique nos cards"; bar.appendChild(h); }
+  if(N){
+    bar.appendChild(mkChip("✖ Limpar seleção ("+N+")", ()=>{ rfbSel.clear(); rfbRerenderAll(); }));
+    const nl=document.createElement("span"); nl.className="blab"; nl.textContent="Nota:"; bar.appendChild(nl);
+    [1,2,3].forEach(n=> bar.appendChild(mkChip(String(n), ()=>{ rfbSel.forEach(id=>{ const r=rfbRecords.find(x=>x._id===id); if(r) r.atratividade=String(n); }); rfbSave(); rfbRerenderAll(); })));
+    const dsel=mkChip("✕ Descartar selecionados ("+N+")", ()=>{ if(confirm("Descartar "+N+" lote(s) selecionado(s)?")){ rfbSel.forEach(id=>{ const r=rfbRecords.find(x=>x._id===id); if(r) r.decisao="Descartado"; }); rfbSel.clear(); rfbSave(); rfbRerenderAll(); } });
+    dsel.style.color="var(--neg)"; bar.appendChild(dsel);
+  }
+  const spacer=document.createElement("span"); spacer.style.flex="1"; bar.appendChild(spacer);
+  const dfilt=mkChip("🗑 Descartar os "+M+" filtrados", ()=>{ if(M && confirm("Descartar TODOS os "+M+" lotes filtrados?\n(dá para reativar depois)")){ filtered.forEach(r=>{ r.decisao="Descartado"; }); rfbSel.clear(); rfbSave(); rfbRerenderAll(); } });
+  dfilt.style.color="var(--neg)"; dfilt.disabled = !M; bar.appendChild(dfilt);
+  const enc=rfbRecords.filter(r=>{ const d=diasAte(r.prazo); return d!=null && d<0 && r.decisao!=="Proposta feita" && r.decisao!=="Arrematado"; });
+  if(enc.length){
+    const be=mkChip("🗑 Excluir encerrados ("+enc.length+")", ()=>{
+      if(confirm("EXCLUIR de vez "+enc.length+" lote(s) encerrado(s) (prazo de propostas vencido)?\nRemove os registros do app — não dá para reativar.\n(Os com proposta feita / arrematados são mantidos.)")){
+        const ids=new Set(enc.map(r=>r._id));
+        rfbRecords=rfbRecords.filter(r=>!ids.has(r._id));
+        rfbSel.clear(); rfbSave(); rfbBuildEditalMenu(); rfbRerenderAll();
+      }
+    });
+    be.style.color="var(--neg)"; be.title="Remove permanentemente os lotes com prazo vencido (menos os com proposta/arrematados)";
+    bar.appendChild(be);
+  }
+}
+
+function rfbImportLotes(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!Array.isArray(data)) throw new Error("Formato inválido (esperado uma lista de lotes).");
+      let novos=0, atualizados=0;
+      data.forEach(f=>{
+        const id = "rfb_"+String(f.edle||"").replace(/\//g,"_")+"_"+f.nrAtribuido;
+        const ex = rfbRecords.find(x=>x._id===id);
+        const campos = {
+          edle:f.edle, nrAtribuido:f.nrAtribuido, edital:f.edital,
+          lote: (f.descricao ? String(f.descricao).slice(0,90) : (f.tipo||"Lote")) + " #" + f.nrAtribuido,
+          categoria: f.tipo || "Diversos", unidade: f.cidade || f.uaNm || "",
+          lanceMin: f.valorMinimo, valorAvaliacao: f.valorAvaliacao,
+          descricao: f.descricao||"", itens: Array.isArray(f.itens)?f.itens:[], recinto:f.recinto,
+          prazo: f.prazo||"", sessao: f.sessao||"", sessaoDt: f.sessaoDt||"",
+          imagens: Array.isArray(f.imagens) ? f.imagens : [], link: f.link||"",
+          permitePF: f.permitePF, fonte:"RFB"
+        };
+        if(ex){ Object.assign(ex, campos); atualizados++; }
+        else { rfbRecords.push(Object.assign({ _id:id, decisao:"A avaliar", atratividade:"" }, campos)); novos++; }
+      });
+      rfbSave(); rfbBuildEditalMenu();
+      if(rfbCurrentView==="galeria"){ rfbBuildGalFilters(); rfbGalRender(); } else rfbRefresh();
+      alert("Importado: "+novos+" novos, "+atualizados+" atualizados.\nVeja na aba Galeria.");
+    }catch(e){ alert("Falha ao importar lotes: "+e.message); }
+  };
+  reader.readAsText(file);
+}
+
+function galDistinct(field){
+  const set=new Set();
+  rfbRecords.forEach(r=>{ if(r[field]) set.add(r[field]); });
+  return [...set].sort((a,b)=> String(a).localeCompare(String(b),"pt-BR",{numeric:true}));
+}
+function galApply(){ rfbBuildGalFilters(); rfbGalRender(); }
+function rfbBuildGalFilters(){
+  const box=document.getElementById("galFilters"); box.textContent="";
+  function mkSelect(key,label,opts){
+    const sel=document.createElement("select");
+    const b=document.createElement("option"); b.value=""; b.textContent=label; sel.appendChild(b);
+    opts.forEach(o=>{ const op=document.createElement("option"); op.value=o; op.textContent=o; sel.appendChild(op); });
+    sel.value=galState[key]||""; sel.onchange=()=>{ galState[key]=sel.value; galApply(); }; box.appendChild(sel);
+  }
+  function mkCountSelect(key,label){
+    const m=galCount(key,key);
+    const opts=[...m.keys()].sort((a,b)=> String(a).localeCompare(String(b),"pt-BR",{numeric:true}));
+    const sel=document.createElement("select");
+    const b=document.createElement("option"); b.value=""; b.textContent=label; sel.appendChild(b);
+    opts.forEach(o=>{ const op=document.createElement("option"); op.value=o; op.textContent=o+" ("+m.get(o)+")"; sel.appendChild(op); });
+    sel.value=galState[key]||""; sel.onchange=()=>{ galState[key]=sel.value; galApply(); }; box.appendChild(sel);
+  }
+  const edsel=document.createElement("select");
+  const edb=document.createElement("option"); edb.value=""; edb.textContent="Edital (todos)"; edsel.appendChild(edb);
+  galEditalOptions().forEach(([k,v])=>{ const o=document.createElement("option"); o.value=k; o.textContent=v.label+" ("+v.count+")"; edsel.appendChild(o); });
+  edsel.value = rfbSelEditais.size===1 ? [...rfbSelEditais][0] : "";
+  edsel.onchange=()=>{ rfbSelEditais.clear(); if(edsel.value) rfbSelEditais.add(edsel.value); galApply(); };
+  box.appendChild(edsel);
+  mkCountSelect("categoria","Categoria (todas)");
+  mkCountSelect("unidade","Unidade (todas)");
+  mkSelect("atratividade","Atratividade (todas)", ["1","2","3"]);
+  const s=document.createElement("input"); s.type="text"; s.placeholder="buscar na descrição..."; s.value=galState.search;
+  s.oninput=()=>{ galState.search=s.value; rfbGalRender(); }; box.appendChild(s);
+  function mkChk(key,texto){
+    const l=document.createElement("label"); const c=document.createElement("input"); c.type="checkbox"; c.checked=galState[key];
+    c.onchange=()=>{ galState[key]=c.checked; galApply(); }; l.appendChild(c); l.appendChild(document.createTextNode(texto)); box.appendChild(l);
+  }
+  const fsel=document.createElement("select");
+  [["","Foto: todas"],["com","Com foto"],["sem","Sem foto"]].forEach(([v,l])=>{ const o=document.createElement("option"); o.value=v; o.textContent=l; fsel.appendChild(o); });
+  fsel.value=galState.foto||""; fsel.onchange=()=>{ galState.foto=fsel.value; galApply(); }; box.appendChild(fsel);
+  mkChk("ocultarDesc","ocultar descartados");
+  mkChk("soProposta","só com proposta");
+  const ordLab=document.createElement("span"); ordLab.className="ed-lab"; ordLab.style.marginLeft="6px"; ordLab.textContent="Ordenar:"; box.appendChild(ordLab);
+  const ord=document.createElement("select");
+  Object.keys(GAL_SORTS).forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=GAL_SORTS[k].label; ord.appendChild(o); });
+  ord.value=galState.sortBy; ord.onchange=()=>{ galState.sortBy=ord.value; rfbGalRender(); }; box.appendChild(ord);
+  const dir=document.createElement("button"); dir.className="ed-chip"; dir.style.padding="5px 11px"; dir.textContent=galState.sortDir>0?"↑":"↓"; dir.title="Inverter ordem (crescente/decrescente)";
+  dir.onclick=()=>{ galState.sortDir=-galState.sortDir; dir.textContent=galState.sortDir>0?"↑":"↓"; rfbGalRender(); }; box.appendChild(dir);
+  const cnt=document.createElement("span"); cnt.className="gal-count"; cnt.id="galCount"; box.appendChild(cnt);
+}
+function galTotQtd(r){ const it=Array.isArray(r.itens)?r.itens:[]; return it.reduce((s,x)=>s+(Number(x.quantidade)||0),0); }
+const GAL_SORTS = {
+  prazo: { label:"Prazo (mais próximo)", val:r=>{ const d=diasAte(r.prazo); return d==null?1e9:d; } },
+  lance: { label:"Lance mínimo",         val:r=>num(r.lanceMin) },
+  aval:  { label:"Avaliação RFB",        val:r=>num(r.valorAvaliacao) },
+  qtd:   { label:"Quantidade (un)",      val:r=>galTotQtd(r) },
+  itens: { label:"Nº de itens",          val:r=>(Array.isArray(r.itens)?r.itens.length:0) },
+  nota:  { label:"Atratividade (nota)",  val:r=>(r.atratividade?Number(r.atratividade):9) },
+};
+function galPass(r, except){
+  if(!rfbEditalPass(r)) return false;
+  if(except!=="categoria" && galState.categoria && r.categoria!==galState.categoria) return false;
+  if(except!=="unidade" && galState.unidade && r.unidade!==galState.unidade) return false;
+  if(galState.decisao && r.decisao!==galState.decisao) return false;
+  if(galState.atratividade && String(r.atratividade)!==galState.atratividade) return false;
+  if(galState.foto==="com" && !(r.imagens && r.imagens.length)) return false;
+  if(galState.foto==="sem" && (r.imagens && r.imagens.length)) return false;
+  if(galState.ocultarDesc && r.decisao==="Descartado") return false;
+  if(galState.soProposta && r.decisao!=="Proposta feita") return false;
+  const q=(galState.search||"").toLowerCase();
+  if(q){ const hay=((r.descricao||"")+" "+(r.lote||"")+" "+(r.categoria||"")).toLowerCase(); if(hay.indexOf(q)===-1) return false; }
+  return true;
+}
+function galCount(field, except){
+  const m=new Map();
+  rfbRecords.forEach(r=>{ if(galPass(r, except)){ const v=r[field]; if(v) m.set(v,(m.get(v)||0)+1); } });
+  return m;
+}
+function galFiltered(){
+  return rfbRecords.filter(r=>galPass(r,null)).sort((a,b)=>{
+    const s=GAL_SORTS[galState.sortBy]||GAL_SORTS.prazo;
+    const va=s.val(a), vb=s.val(b);
+    if(va!==vb) return (va-vb)*galState.sortDir;
+    return (Number(a.nrAtribuido)||0)-(Number(b.nrAtribuido)||0);
+  });
+}
+// Resumo "inteligente": agrupa os itens por produto (tira serial/IMEI) e conta as unidades
+function produtoBase(s){
+  let t=String(s||"");
+  const cut=t.search(/\/\/\/\/|\bS\s*\/\s*N\b|\bN\s*\/\s*S\b|\bIMEI|\bSERIAL\b|\bS[ÉE]RIE\b/i);
+  if(cut>0) t=t.slice(0,cut);
+  t=t.replace(/[;\-\s]+$/,"").replace(/\s+/g," ").trim();
+  return t || String(s||"").replace(/\s+/g," ").trim();
+}
+function resumoLote(r){
+  const itens=Array.isArray(r.itens)?r.itens:[];
+  if(!itens.length) return r.descricao || r.lote || "";
+  const g=new Map();
+  itens.forEach(it=>{ const p=produtoBase(it.descricao)||"Item"; g.set(p,(g.get(p)||0)+(Number(it.quantidade)||1)); });
+  const arr=[...g.entries()].sort((a,b)=>b[1]-a[1]);
+  let s=arr.slice(0,3).map(([p,q])=>(q>1?(q+"× "):"")+p).join(" · ");
+  if(arr.length>3) s+=" · +"+(arr.length-3)+" tipos";
+  return s;
+}
+function galThumb(r){
+  const wrap=document.createElement("div"); wrap.className="gal-thumb";
+  const imgs=r.imagens||[];
+  if(imgs.length && (imgs[0].min||imgs[0].src)){
+    let ci=0;
+    const im=document.createElement("img"); im.loading="lazy"; im.src=imgs[0].min||imgs[0].src; im.alt="";
+    im.onerror=()=>{ im.style.visibility="hidden"; };
+    wrap.appendChild(im);
+    const cnt=document.createElement("span"); cnt.className="nfotos"; cnt.textContent="1/"+imgs.length;
+    if(imgs.length>1){
+      const nav=(txt,dir,side)=>{ const b=document.createElement("button"); b.className="gal-nav "+side; b.textContent=txt; b.title="Foto"; b.onclick=(e)=>{ e.stopPropagation(); ci=(ci+dir+imgs.length)%imgs.length; im.style.visibility=""; im.src=imgs[ci].min||imgs[ci].src; cnt.textContent=(ci+1)+"/"+imgs.length; }; return b; };
+      wrap.appendChild(nav("‹",-1,"left")); wrap.appendChild(nav("›",1,"right"));
+    }
+    wrap.appendChild(cnt);
+  } else { const n=document.createElement("div"); n.className="noimg"; n.textContent="sem foto"; wrap.appendChild(n); }
+  const d=diasAte(r.prazo);
+  if(d!=null){ const pz=document.createElement("span"); pz.className="pz"+(d>=0&&d<=2?" u2":(d>=0&&d<=7?" u7":"")); pz.textContent=d<0?"encerrado":(d===0?"hoje":d+"d"); wrap.appendChild(pz); }
+  return wrap;
+}
+function galCard(r,idx){
+  const card=document.createElement("div"); card.className="gal-card";
+  if(rfbSel.has(r._id)) card.classList.add("selected");
+  if(r.decisao==="Descartado") card.classList.add("dec-descartado");
+  else if(r.decisao==="Proposta feita") card.classList.add("prop");
+  else if(r.atratividade) card.classList.add("dec-interessante");
+  card.appendChild(galThumb(r));
+  const body=document.createElement("div"); body.className="gal-body";
+  const tp=document.createElement("div"); tp.className="gal-tipo"; tp.textContent=r.categoria||"—"; body.appendChild(tp);
+  if(Array.isArray(r.itens) && r.itens.length){
+    const nI=r.itens.length, tQ=r.itens.reduce((s,it)=>s+(Number(it.quantidade)||0),0);
+    if(nI>1 || tQ>1){
+      const t = nI>1 ? (nI+" itens"+(tQ>nI?(" · "+tQ+" un"):"")) : (tQ+" un");
+      const ni=document.createElement("div"); ni.style.cssText="font-size:11px;color:var(--muted)"; ni.textContent="📦 "+t; body.appendChild(ni);
+    }
+  }
+  const ds=document.createElement("div"); ds.className="gal-desc"; ds.textContent=resumoLote(r)||"(sem descrição)"; body.appendChild(ds);
+  const vals=document.createElement("div"); vals.className="gal-vals";
+  const lv=document.createElement("span"); lv.className="lance"; lv.textContent=money(num(r.lanceMin));
+  const av=document.createElement("span"); av.className="aval"; av.textContent="aval "+money(num(r.valorAvaliacao));
+  vals.appendChild(lv); vals.appendChild(av); body.appendChild(vals);
+  const loc=document.createElement("div"); loc.className="gal-loc"; loc.textContent=r.unidade||""; body.appendChild(loc);
+  if(r.decisao==="Proposta feita"){ const pb=document.createElement("div"); pb.className="gal-prop"; pb.textContent="✓ Proposta "+money(num(r.minhaProposta))+(r.participacao?(" · "+r.participacao):""); body.appendChild(pb); }
+  card.appendChild(body);
+  const act=document.createElement("div"); act.className="gal-act";
+  const selcb=document.createElement("input"); selcb.type="checkbox"; selcb.checked=rfbSel.has(r._id); selcb.title="Selecionar";
+  selcb.onclick=(e)=>{ e.stopPropagation(); if(e.shiftKey){ galSelectRange(idx); return; } if(selcb.checked) rfbSel.add(r._id); else rfbSel.delete(r._id); card.classList.toggle("selected", selcb.checked); galLastIdx=idx; rfbBuildBulkBar(); };
+  act.appendChild(selcb);
+  const atr=document.createElement("div"); atr.className="atr";
+  [1,2,3].forEach(n=>{
+    const dot=document.createElement("button"); dot.className="gal-dot"+(String(r.atratividade)===String(n)?(" on"+n):""); dot.textContent=n; dot.title="Atratividade "+n;
+    dot.onclick=(e)=>{ e.stopPropagation(); galFlagAtr(r,n); }; atr.appendChild(dot);
+  });
+  act.appendChild(atr);
+  const mini=document.createElement("div"); mini.className="gal-mini";
+  const no=document.createElement("button"); no.className="no"; no.textContent=(r.decisao==="Descartado"?"↩ Reativar":"✕ Descartar");
+  no.onclick=(e)=>{ e.stopPropagation(); galFlagDec(r,"Descartado"); };
+  mini.appendChild(no); act.appendChild(mini);
+  card.appendChild(act);
+  card.onclick=(e)=>{
+    if(e.ctrlKey||e.metaKey){ e.preventDefault(); if(rfbSel.has(r._id)) rfbSel.delete(r._id); else rfbSel.add(r._id); const on=rfbSel.has(r._id); card.classList.toggle("selected", on); selcb.checked=on; galLastIdx=idx; rfbBuildBulkBar(); }
+    else if(e.shiftKey){ e.preventDefault(); galSelectRange(idx); }
+    else lbOpen(r._id);
+  };
+  return card;
+}
+function fitGalGrid(){
+  const grid=document.getElementById("galGrid"); if(!grid) return;
+  if(rfbCurrentView!=="galeria"){ grid.style.maxHeight=""; grid.style.overflowY=""; return; }
+  const top=grid.getBoundingClientRect().top;
+  grid.style.maxHeight=Math.max(200, window.innerHeight - top - 14)+"px";
+  grid.style.overflowY="auto";
+}
+function rfbGalRender(){
+  const grid=document.getElementById("galGrid"), empty=document.getElementById("galEmpty");
+  grid.textContent="";
+  const rows=galFiltered();
+  const cnt=document.getElementById("galCount"); if(cnt) cnt.textContent=rows.length+" lote"+(rows.length!==1?"s":"");
+  if(rfbRecords.length===0){ empty.style.display="block"; empty.textContent="Nenhum lote ainda. Use ⬇ Importar lotes (arquivo da extensão) ou + Novo lote."; return; }
+  if(rows.length===0){ empty.style.display="block"; empty.textContent="Nenhum lote para os filtros."; return; }
+  empty.style.display="none";
+  galRenderedRows=rows;
+  rows.forEach((r,idx)=> grid.appendChild(galCard(r,idx)));
+  rfbBuildBulkBar();
+  fitGalGrid();
+}
+function galFlagAtr(r,n){ r.atratividade=(String(r.atratividade)===String(n))?"":String(n); rfbSave(); rfbGalRender(); }
+function galFlagDec(r,d){ r.decisao=(r.decisao===d)?"A avaliar":d; rfbSave(); rfbGalRender(); }
+
+/* ----- lightbox / ficha ----- */
+function lbFillDec(){ const sel=$("lbDec"); sel.textContent=""; RFB_DECISOES.forEach(v=>{ const o=document.createElement("option"); o.value=v; o.textContent=v; sel.appendChild(o); }); }
+function lbRenderItens(r){
+  const box=$("lbDesc"); box.textContent="";
+  const itens=Array.isArray(r.itens)?r.itens:[];
+  if(!itens.length){ box.textContent=r.descricao||"(sem descrição detalhada)"; return; }
+  // consolida os itens iguais (agrupa por produto, ignorando serial/IMEI, e soma as unidades)
+  const g=new Map();
+  itens.forEach(it=>{
+    const p=produtoBase(it.descricao)||(it.descricao||"Item");
+    const un=it.unMedida||"un";
+    const key=p+"|"+un;
+    if(!g.has(key)) g.set(key,{p,un,q:0});
+    g.get(key).q += (Number(it.quantidade)||1);
+  });
+  const arr=[...g.values()].sort((a,b)=>b.q-a.q);
+  const totQ=arr.reduce((s,x)=>s+x.q,0);
+  const head=document.createElement("div"); head.style.cssText="font-weight:700;margin-bottom:6px";
+  head.textContent="📦 "+arr.length+" produto"+(arr.length!==1?"s":"")+" · "+totQ+" unid. no total"+(itens.length>arr.length?(" ("+itens.length+" itens no edital)"):"");
+  box.appendChild(head);
+  arr.forEach(x=>{
+    const row=document.createElement("div"); row.style.padding="2px 0";
+    const q=document.createElement("b"); q.textContent=x.q+" "+x.un;
+    row.appendChild(q); row.appendChild(document.createTextNode("  "+x.p));
+    box.appendChild(row);
+  });
+}
+function lbRenderQuick(r){
+  const box=$("lbQuick"); box.textContent="";
+  const lab=document.createElement("span"); lab.style.cssText="font-size:12px;color:var(--muted);font-weight:700;margin-right:4px"; lab.textContent="Prioridade:"; box.appendChild(lab);
+  [1,2,3].forEach(n=>{
+    const b=document.createElement("button"); b.className="gal-dot"+(String(r.atratividade)===String(n)?(" on"+n):""); b.textContent=n; b.title="Atratividade "+n;
+    b.onclick=()=>{ r.atratividade=(String(r.atratividade)===String(n))?"":String(n); $("lbAtr").value=r.atratividade; rfbSave(); rfbRerenderActive(); lbRenderQuick(r); };
+    box.appendChild(b);
+  });
+  const prop=document.createElement("button"); prop.className="ed-chip"+(r.decisao==="Proposta feita"?" on":""); prop.style.marginLeft="8px";
+  prop.textContent=(r.decisao==="Proposta feita"?"✓ Proposta feita":"Marcar proposta feita");
+  prop.onclick=()=>{ if(r.decisao==="Proposta feita"){ r.decisao="A avaliar"; } else { r.decisao="Proposta feita"; if(!r.participacao){ r.participacao="PF"; $("lbPart").value="PF"; } } $("lbDec").value=r.decisao; rfbSave(); rfbRerenderActive(); lbRenderQuick(r); };
+  box.appendChild(prop);
+  if(r.sessao||r.sessaoDt){ const ic=document.createElement("button"); ic.className="ed-chip"; ic.style.marginLeft="8px"; ic.textContent="📅 Sessão"; ic.title="Adicionar a sessão de lances ao calendário (.ics)"; ic.onclick=()=>rfbIcsSessao(r); box.appendChild(ic); }
+  const desc=document.createElement("button"); desc.className="ed-chip"; desc.style.cssText="color:var(--neg);margin-left:8px";
+  desc.textContent=(r.decisao==="Descartado"?"↩ Reativar":"✕ Descartar");
+  desc.onclick=()=>{ r.decisao=(r.decisao==="Descartado")?"A avaliar":"Descartado"; $("lbDec").value=r.decisao; rfbSave(); rfbRerenderActive(); lbRenderQuick(r); };
+  box.appendChild(desc);
+}
+function lbOpen(id){
+  const r=rfbRecords.find(x=>x._id===id); if(!r) return;
+  lbState={ id:id, imgs:(r.imagens||[]), idx:0 };
+  $("lbTitle").textContent=resumoLote(r)||"Lote";
+  const c=rfbCalc(r);
+  $("lbVals").textContent="Lance mín.: "+money(c.lance)+"   ·   Avaliação RFB: "+money(num(r.valorAvaliacao));
+  const d=diasAte(r.prazo);
+  $("lbMeta").textContent=[r.categoria, r.unidade, (r.prazo?("prazo "+fmtDate(r.prazo)+(d!=null?(" · "+(d<0?"encerrado":d+"d")):"")):""), (r.sessao?("sessão "+fmtDate(r.sessao)):""), (r.permitePF?"permite PF":"só PJ")].filter(Boolean).join("   ·   ");
+  lbRenderItens(r);
+  lbFillDec(); $("lbAtr").value=r.atratividade||""; $("lbDec").value=r.decisao||"A avaliar"; $("lbObs").value=r.obs||"";
+  $("lbProp").value=r.minhaProposta??""; $("lbPart").value=r.participacao||""; $("lbHora").value=r.sessaoHora||"";
+  lbRenderQuick(r);
+  const href=safeHref(r.link); const lk=$("lbLink"); if(href){ lk.href=href; lk.style.display=""; } else lk.style.display="none";
+  lbRenderImgs(); $("lbOv").classList.add("open");
+}
+function lbRenderImgs(){
+  const main=$("lbMain"), strip=$("lbStrip"); main.textContent=""; strip.textContent="";
+  if(!lbState.imgs.length){ const n=document.createElement("div"); n.className="noimg"; n.textContent="sem fotos"; main.appendChild(n); return; }
+  const cur=lbState.imgs[lbState.idx];
+  const big=document.createElement("img"); big.src=cur.src||cur.min; big.alt=""; main.appendChild(big);
+  lbState.imgs.forEach((im,i)=>{ const t=document.createElement("img"); t.loading="lazy"; t.src=im.min||im.src; t.className=(i===lbState.idx?"sel":""); t.onclick=()=>{ lbState.idx=i; lbRenderImgs(); }; strip.appendChild(t); });
+}
+function lbSave(){
+  const r=rfbRecords.find(x=>x._id===lbState.id); if(!r) return;
+  r.atratividade=$("lbAtr").value; r.decisao=$("lbDec").value; r.obs=$("lbObs").value;
+  r.minhaProposta=$("lbProp").value; r.participacao=$("lbPart").value; r.sessaoHora=$("lbHora").value;
+  rfbSave(); if(rfbCurrentView==="galeria") rfbGalRender(); else rfbRefresh(); lbClose();
+}
+function lbClose(){ $("lbOv").classList.remove("open"); lbState.id=null; }
+function lbNav(dir){
+  const list=galRenderedRows;
+  if(!list || !list.length) return;
+  const i=list.findIndex(r=>r._id===lbState.id);
+  if(i<0) return;
+  const j=(i+dir+list.length)%list.length;
+  if(list[j]) lbOpen(list[j]._id);
+}
+
+/* ----- abas ----- */
+function showTab(name){
+  currentTab = name;
+  const isApto = name==="apto";
+  document.getElementById("view-apto").style.display = isApto?"block":"none";
+  document.getElementById("view-rfb").style.display  = isApto?"none":"block";
+  $("tabApto").classList.toggle("active", isApto);
+  $("tabRfb").classList.toggle("active", !isApto);
+  $("aptoActions").style.display = isApto?"flex":"none";
+  $("rfbActions").style.display = isApto?"none":"flex";
+  if(isApto) refresh(); else rfbShowView(rfbCurrentView);
+  saveUI();
+}
+
+/* ---------- wire up ---------- */
+$("btnNew").onclick=()=>openModal(null);
+$("btnSave").onclick=saveForm;
+$("btnCancel").onclick=closeModal;
+$("overlay").addEventListener("click",e=>{ if(e.target===$("overlay")) closeModal(); });
+document.addEventListener("keydown",e=>{
+  if($("lbOv").classList.contains("open") && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")){
+    if(e.key==="ArrowLeft"){ lbNav(-1); return; }
+    if(e.key==="ArrowRight"){ lbNav(1); return; }
+  }
+  if(e.key==="Escape"){ if($("lbOv").classList.contains("open")) lbClose(); else if($("overlay").classList.contains("open")) closeModal(); else if($("rfbOverlay").classList.contains("open")) rfbCloseModal(); else if($("cmtOv").classList.contains("open")) closeComments(); }
+});
+$("f_link").addEventListener("input",onLinkChange);
+["f_lance","f_venda","f_itbi","f_custas","f_comissao","f_reforma","f_condominio","f_iptu","f_desocupacao","f_outros"]
+  .forEach(id=>$(id).addEventListener("input",updateCalcPreview));
+$("btnExport").onclick=exportJSON;
+$("btnImport").onclick=()=>$("fileImport").click();
+$("fileImport").addEventListener("change",e=>{ if(e.target.files[0]) importJSON(e.target.files[0]); e.target.value=""; });
+$("cmtClose").onclick=closeComments;
+$("cmtOv").addEventListener("click",e=>{ if(e.target===$("cmtOv")) closeComments(); });
+$("cmtAdd").onclick=addComment;
+$("cmtInput").addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&e.key==="Enter") addComment(); });
+
+/* RFB + abas */
+$("tabApto").onclick=()=>showTab("apto");
+$("tabRfb").onclick=()=>showTab("rfb");
+$("rfbBtnNew").onclick=()=>rfbOpenModal(null);
+$("rfbBtnSave").onclick=rfbSaveForm;
+$("rfbBtnCancel").onclick=rfbCloseModal;
+$("rfbOverlay").addEventListener("click",e=>{ if(e.target===$("rfbOverlay")) rfbCloseModal(); });
+$("rfbBtnExport").onclick=rfbExport;
+$("rfbBtnImport").onclick=()=>$("rfbFileImport").click();
+$("rfbFileImport").addEventListener("change",e=>{ if(e.target.files[0]) rfbImport(e.target.files[0]); e.target.value=""; });
+["r_lance","r_revenda","r_icms","r_retirada"].forEach(id=>$(id).addEventListener("input",rfbUpdatePreview));
+$("rfbViewTabela").onclick=()=>rfbShowView("tabela");
+$("rfbViewGaleria").onclick=()=>rfbShowView("galeria");
+$("rfbBtnImportLotes").onclick=()=>$("rfbLotesImport").click();
+$("rfbLotesImport").addEventListener("change",e=>{ if(e.target.files[0]) rfbImportLotes(e.target.files[0]); e.target.value=""; });
+$("lbClose").onclick=lbClose;
+$("lbSave").onclick=lbSave;
+$("lbPrev").onclick=()=>lbNav(-1);
+$("lbNext").onclick=()=>lbNav(1);
+$("lbOv").addEventListener("click",e=>{ if(e.target===$("lbOv")) lbClose(); });
+window.addEventListener("resize",()=>{ if(rfbCurrentView==="galeria") fitGalGrid(); });
+
+load(); rfbInit().then(()=>showTab(loadUI()));
+</script>
+</body>
+</html>

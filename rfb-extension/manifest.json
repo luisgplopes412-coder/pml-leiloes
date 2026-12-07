@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "RFB Leilões — buscar lotes (PML)",
+  "version": "0.1",
+  "description": "Busca editais e lotes (com fotos) do portal de leilões da RFB e gera um JSON para importar no app PML Leilões. Uso pessoal de dado público.",
+  "host_permissions": ["https://www25.receita.fazenda.gov.br/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "RFB Leilões — buscar lotes"
+  }
+}

@@ -1,0 +1,32 @@
+RFB Recon — captura (para o projeto PML Leilões)
+=================================================
+
+PARA QUE SERVE
+--------------
+Esta é uma extensão temporária de RECONHECIMENTO. Ela captura, no SEU navegador,
+as respostas de dados que o portal de leilões da RFB carrega (lotes, valores e URLs
+das fotos). Serve para eu (Claude) mapear a estrutura dos dados e construir a
+importação automática + galeria. NÃO envia nada para a internet — só guarda no
+navegador e gera um arquivo .json que VOCÊ baixa e me entrega.
+
+COMO INSTALAR NO EDGE (uma vez)
+-------------------------------
+1) Abra o Edge e digite na barra de endereço:  edge://extensions
+2) Ligue o "Modo de desenvolvedor" (canto inferior esquerdo).
+3) Clique em "Carregar sem pacote" (Load unpacked).
+4) Selecione a pasta:  rfb-extension-recon  (esta pasta).
+   -> A extensão "RFB Recon — captura" aparece na lista.
+
+COMO CAPTURAR
+-------------
+5) Vá para:  https://www25.receita.fazenda.gov.br/sle-sociedade/portal/editais-disponiveis
+6) Navegue: abra UM edital e clique em 1–2 LOTES que tenham fotos.
+7) Clique no ícone da extensão (quebra-cabeça > RFB Recon) e veja o contador subir.
+8) Clique em "Baixar captura (.json)".
+9) Salve o arquivo como  rfb-captura.json  na pasta "PML Leilões" e me avise.
+
+OBSERVAÇÕES
+-----------
+- É a área pública (sem login), então não há dado sensível. Se preferir, faça deslogado.
+- Depois que eu mapear a estrutura, esta extensão de recon pode ser removida
+  (em edge://extensions > Remover). Ela é só o "andaime" para a versão final.
