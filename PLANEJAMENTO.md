@@ -262,3 +262,9 @@ descrição e todas as fotos; marcar **atratividade/decisão** (salvo na extens�
   interessante) + **✕ Descartar**. Removido o status "Interessante" (era redundante). Status de funil
   ("Vou dar lance"/"Arrematado") ficam na ficha. Galeria filtra por **categoria, unidade, decisão e
   atratividade**. Radar destaca **nota 1–2 / vou dar lance** com prazo próximo.
+- **Desconto vs avaliação (2026-12-07):** `Desconto = (1 − Lance mínimo ÷ Avaliação RFB) × 100`.
+  Aparece como coluna ordenável na tabela, etiqueta no card da galeria ("62% abaixo da aval."),
+  opção de ordenação na galeria e linha de valores da ficha. Lotes sem avaliação mostram "—" e
+  vão para o fim da ordenação.
+- **Potencial só com revenda:** sem revenda estimada preenchida, o Potencial mostra "—" (antes
+  aparecia negativo em vermelho nos lotes importados); o total do rodapé soma só os lotes com revenda.

@@ -165,6 +165,7 @@
   .gal-vals{display:flex;justify-content:space-between;font-size:12px;margin-top:2px}
   .gal-vals .lance{font-weight:700}
   .gal-vals .aval{color:var(--muted)}
+  .gal-desc-pct{font-size:11.5px;font-weight:700;color:var(--brand-d);background:#e8f0f8;border:1px solid #cadcef;border-radius:6px;padding:1px 7px;align-self:flex-start}
   .gal-loc{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .gal-act{display:flex;gap:4px;padding:8px 10px;border-top:1px solid var(--line);align-items:center}
   .gal-act .atr{display:flex;gap:3px}
@@ -295,7 +296,8 @@
     </div>
     <div class="legend">
       <span><b>Atratividade:</b> <span class="badge" style="background:var(--a1)">1</span> mais atrativo · <span class="badge" style="background:var(--a2)">2</span> · <span class="badge" style="background:var(--a3)">3</span> menos</span>
-      <span><b>Potencial:</b> Revenda estimada − Lance mínimo</span>
+      <span><b>Desconto:</b> quanto o lance mínimo está abaixo da avaliação RFB</span>
+      <span><b>Potencial:</b> Revenda estimada − Lance mínimo (só aparece se a revenda estiver preenchida)</span>
       <span>📅 gera um lembrete (.ics) do prazo para o Outlook · linhas em vermelho/amarelo = prazo próximo</span>
     </div>
   </section>
@@ -1117,13 +1119,16 @@ function rfbSave(){
 function rfbCalc(r){
   const lance = num(r.lanceMin);
   const revenda = num(r.revenda);
-  const potencial = revenda - lance;
+  const temRevenda = revenda > 0;
+  const potencial = temRevenda ? revenda - lance : null;   // sem revenda preenchida, não há potencial
+  const aval = num(r.valorAvaliacao);
+  const desconto = aval > 0 ? (1 - lance/aval)*100 : null; // % do lance abaixo da avaliação RFB
   const icms = lance * num(r.icmsPct)/100;
   const retirada = num(r.retirada);
   const custoTotal = lance + icms + retirada;
   const margem = custoTotal>0 ? (revenda - custoTotal)/custoTotal*100 : 0;
   const temCusto = (num(r.icmsPct)>0 || num(r.retirada)>0);
-  return {lance, revenda, potencial, icms, retirada, custoTotal, margem, temCusto};
+  return {lance, revenda, temRevenda, potencial, aval, desconto, icms, retirada, custoTotal, margem, temCusto};
 }
 
 const RFB_COLS = [
@@ -1131,6 +1136,7 @@ const RFB_COLS = [
   {key:"categoria",   label:"Categoria",      kind:"text", val:r=>r.categoria||""},
   {key:"unidade",     label:"Unidade (UF)",   kind:"text",  val:r=>r.unidade||""},
   {key:"lanceMin",    label:"Lance mín.",     kind:"money", val:r=>rfbCalc(r).lance},
+  {key:"desconto",    label:"Desconto",       kind:"pct",   noFilter:true, val:r=>rfbCalc(r).desconto},
   {key:"revenda",     label:"Revenda estim.", kind:"money", val:r=>rfbCalc(r).revenda},
   {key:"potencial",   label:"Potencial",      kind:"money", noFilter:true, val:r=>rfbCalc(r).potencial},
   {key:"atratividade",label:"Atrativ.",       kind:"cat", opts:["1","2","3"], val:r=>String(r.atratividade||"")},
@@ -1143,7 +1149,8 @@ const RFB_SUM = {lanceMin:1, revenda:1, potencial:1};
 function rfbDisplay(col,r){
   const v = col.val(r);
   switch(col.kind){
-    case "money": return money(v);
+    case "money": return v==null?"—":money(v);
+    case "pct": return v==null?"—":fmtPct(v);
     case "date": return fmtDate(v);
     case "num": return v==null?"—":(v+" d");
     default: return escTxt(v);
@@ -1153,7 +1160,7 @@ function rfbDistinct(col){
   const seen = new Map();
   rfbRecords.forEach(r=>{ const d=rfbDisplay(col,r); if(!seen.has(d)) seen.set(d, col.val(r)); });
   const arr=[...seen.entries()];
-  if(col.kind==="money"||col.kind==="num"){ arr.sort((a,b)=>{const av=a[1]==null?Infinity:a[1],bv=b[1]==null?Infinity:b[1];return av-bv;}); }
+  if(col.kind==="money"||col.kind==="num"||col.kind==="pct"){ arr.sort((a,b)=>{const av=a[1]==null?Infinity:a[1],bv=b[1]==null?Infinity:b[1];return av-bv;}); }
   else { arr.sort((a,b)=> String(a[1]).localeCompare(String(b[1]),"pt-BR",{numeric:true})); }
   return arr.map(e=>e[0]);
 }
@@ -1171,7 +1178,7 @@ function rfbBuildHead(){
   const selFiltTh=document.createElement("th"); selFiltTh.className="selcol"; filt.appendChild(selFiltTh);
   RFB_COLS.forEach(col=>{
     const th=document.createElement("th");
-    th.className="sortable"+(col.kind==="money"||col.kind==="num"?" num":"");
+    th.className="sortable"+(col.kind==="money"||col.kind==="num"||col.kind==="pct"?" num":"");
     th.textContent=col.label;
     const a=document.createElement("span"); a.className="arrow";
     if(rfbSortKey===col.key){ a.textContent=rfbSortDir>0?"▲":"▼"; } else { a.textContent="↕"; a.classList.add("idle"); }
@@ -1214,7 +1221,7 @@ function rfbFilteredSorted(){
   if(col){
     rows.sort((a,b)=>{
       let va=col.val(a), vb=col.val(b);
-      if(col.kind==="money"||col.kind==="num"){
+      if(col.kind==="money"||col.kind==="num"||col.kind==="pct"){
         const an=va==null,bn=vb==null;
         if(an&&bn) return 0; if(an) return 1; if(bn) return -1;
         return (va-vb)*rfbSortDir;
@@ -1256,10 +1263,10 @@ function rfbRender(){
     tdSel.appendChild(cb); tr.appendChild(tdSel);
     RFB_COLS.forEach(col=>{
       const td=document.createElement("td");
-      if(col.kind==="money"||col.kind==="num") td.className="num";
+      if(col.kind==="money"||col.kind==="num"||col.kind==="pct") td.className="num";
       if(col.key==="atratividade"){ td.appendChild(atrBadge(col.val(r))); }
       else if(col.key==="decisao"){ td.appendChild(rfbDecEl(col.val(r))); }
-      else if(col.key==="potencial"){ const v=col.val(r); td.textContent=money(v); td.classList.add(v>=0?"pos":"neg"); }
+      else if(col.key==="potencial"){ const v=col.val(r); if(v==null){ td.textContent="—"; td.classList.add("muted"); td.title="Preencha a revenda estimada (Editar) para ver o potencial"; } else { td.textContent=money(v); td.classList.add(v>=0?"pos":"neg"); } }
       else if(col.key==="dias"){ const v=col.val(r); td.textContent=v==null?"—":(v+" d"); if(v!=null&&v<0) td.classList.add("muted"); }
       else td.textContent=rfbDisplay(col,r);
       tr.appendChild(td);
@@ -1279,14 +1286,19 @@ function rfbRender(){
   });
 
   const tot={lanceMin:0,revenda:0,potencial:0};
-  rows.forEach(r=>{ const c=rfbCalc(r); tot.lanceMin+=c.lance; tot.revenda+=c.revenda; tot.potencial+=c.potencial; });
+  let comPotencial=0;   // o potencial só soma os lotes que têm revenda preenchida
+  rows.forEach(r=>{ const c=rfbCalc(r); tot.lanceMin+=c.lance; tot.revenda+=c.revenda; if(c.potencial!=null){ tot.potencial+=c.potencial; comPotencial++; } });
   const ftr=document.createElement("tr");
   ftr.appendChild(document.createElement("td")); // selcol
   RFB_COLS.forEach((col,i)=>{
     const td=document.createElement("td");
-    if(col.kind==="money"||col.kind==="num") td.className="num";
+    if(col.kind==="money"||col.kind==="num"||col.kind==="pct") td.className="num";
     if(i===0){ td.textContent=rows.length+" lote"+(rows.length!==1?"s":""); }
-    else if(RFB_SUM[col.key]){ td.textContent=money(tot[col.key]); if(col.key==="potencial") td.classList.add(tot.potencial>=0?"pos":"neg"); }
+    else if(col.key==="potencial"){
+      if(!comPotencial){ td.textContent="—"; td.classList.add("muted"); }
+      else { td.textContent=money(tot.potencial); td.classList.add(tot.potencial>=0?"pos":"neg"); if(comPotencial<rows.length) td.title="Soma de "+comPotencial+" lote(s) com revenda preenchida"; }
+    }
+    else if(RFB_SUM[col.key]){ td.textContent=money(tot[col.key]); }
     else td.textContent="";
     ftr.appendChild(td);
   });
@@ -1408,7 +1420,7 @@ function rfbUpdatePreview(){
   const c=rfbCalc(rfbRecFromForm());
   const box=$("rfbCalcBox"); box.textContent="";
   const items=[
-    ["Potencial bruto", money(c.potencial)],
+    ["Potencial bruto", c.potencial==null?"— (preencha revenda)":money(c.potencial)],
     ["Custo total"+(c.temCusto?"":" (s/ ICMS)"), money(c.custoTotal)],
     ["Margem", c.temCusto?fmtPct(c.margem):"— (preencha ICMS)"]
   ];
@@ -1416,7 +1428,7 @@ function rfbUpdatePreview(){
     const d=document.createElement("div");
     const ks=document.createElement("span"); ks.className="k"; ks.textContent=k;
     const vs=document.createElement("span"); vs.className="v"; vs.textContent=v;
-    if(idx===0) vs.style.color=c.potencial>=0?"var(--pos)":"var(--neg)";
+    if(idx===0 && c.potencial!=null) vs.style.color=c.potencial>=0?"var(--pos)":"var(--neg)";
     if(idx===2 && c.temCusto) vs.style.color=c.margem>=0?"var(--pos)":"var(--neg)";
     d.appendChild(ks); d.appendChild(vs); box.appendChild(d);
   });
@@ -1634,6 +1646,7 @@ const GAL_SORTS = {
   prazo: { label:"Prazo (mais próximo)", val:r=>{ const d=diasAte(r.prazo); return d==null?1e9:d; } },
   lance: { label:"Lance mínimo",         val:r=>num(r.lanceMin) },
   aval:  { label:"Avaliação RFB",        val:r=>num(r.valorAvaliacao) },
+  desconto: { label:"Desconto vs avaliação", nullLast:true, val:r=>rfbCalc(r).desconto },
   qtd:   { label:"Quantidade (un)",      val:r=>galTotQtd(r) },
   itens: { label:"Nº de itens",          val:r=>(Array.isArray(r.itens)?r.itens.length:0) },
   nota:  { label:"Atratividade (nota)",  val:r=>(r.atratividade?Number(r.atratividade):9) },
@@ -1661,7 +1674,8 @@ function galFiltered(){
   return rfbRecords.filter(r=>galPass(r,null)).sort((a,b)=>{
     const s=GAL_SORTS[galState.sortBy]||GAL_SORTS.prazo;
     const va=s.val(a), vb=s.val(b);
-    if(va!==vb) return (va-vb)*galState.sortDir;
+    if(s.nullLast && (va==null || vb==null)){ if(va==null && vb!=null) return 1; if(vb==null && va!=null) return -1; }  // sem valor vai sempre para o fim
+    else if(va!==vb) return (va-vb)*galState.sortDir;
     return (Number(a.nrAtribuido)||0)-(Number(b.nrAtribuido)||0);
   });
 }
@@ -1723,6 +1737,8 @@ function galCard(r,idx){
   const lv=document.createElement("span"); lv.className="lance"; lv.textContent=money(num(r.lanceMin));
   const av=document.createElement("span"); av.className="aval"; av.textContent="aval "+money(num(r.valorAvaliacao));
   vals.appendChild(lv); vals.appendChild(av); body.appendChild(vals);
+  const dsc=rfbCalc(r).desconto;
+  if(dsc!=null){ const dd=document.createElement("div"); dd.className="gal-desc-pct"; dd.title="Quanto o lance mínimo está abaixo da avaliação RFB"; dd.textContent=(dsc>=0 ? fmtPct(dsc)+" abaixo da aval." : fmtPct(-dsc)+" acima da aval."); body.appendChild(dd); }
   const loc=document.createElement("div"); loc.className="gal-loc"; loc.textContent=r.unidade||""; body.appendChild(loc);
   if(r.decisao==="Proposta feita"){ const pb=document.createElement("div"); pb.className="gal-prop"; pb.textContent="✓ Proposta "+money(num(r.minhaProposta))+(r.participacao?(" · "+r.participacao):""); body.appendChild(pb); }
   card.appendChild(body);
@@ -1821,7 +1837,7 @@ function lbOpen(id){
   lbState={ id:id, imgs:(r.imagens||[]), idx:0 };
   $("lbTitle").textContent=resumoLote(r)||"Lote";
   const c=rfbCalc(r);
-  $("lbVals").textContent="Lance mín.: "+money(c.lance)+"   ·   Avaliação RFB: "+money(num(r.valorAvaliacao));
+  $("lbVals").textContent="Lance mín.: "+money(c.lance)+"   ·   Avaliação RFB: "+money(num(r.valorAvaliacao))+(c.desconto!=null?("   ·   Desconto: "+fmtPct(c.desconto)):"");
   const d=diasAte(r.prazo);
   $("lbMeta").textContent=[r.categoria, r.unidade, (r.prazo?("prazo "+fmtDate(r.prazo)+(d!=null?(" · "+(d<0?"encerrado":d+"d")):"")):""), (r.sessao?("sessão "+fmtDate(r.sessao)):""), (r.permitePF?"permite PF":"só PJ")].filter(Boolean).join("   ·   ");
   lbRenderItens(r);
