@@ -11,6 +11,7 @@ The owner does not program. Reply in Portuguese (pt-BR), in plain language, and 
 There is no build, package manager, linter or test suite. Everything is plain HTML/JS with no dependencies.
 
 - **App:** open `PML-Leiloes.html` directly in the browser (file://). Reload after edits.
+- **Published site:** GitHub Pages serves `main` at https://luisgplopes412-coder.github.io/pml-leiloes/. The repo is public. `index.html` only redirects to `PML-Leiloes.html`, so keep that filename. Pushing to `main` updates the live site.
 - **Extension:** load `rfb-extension/` as an unpacked extension in Edge (`edge://extensions` → Developer mode → "Load unpacked"), then reload it there after edits.
 - To sanity-check JS syntax without a browser, extract the `<script>` block and run `node --check` on it.
 
