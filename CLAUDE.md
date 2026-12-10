@@ -1,36 +1,98 @@
-# CLAUDE.md
+# PML Leilões — contexto para o Claude
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Leia este arquivo, `DECISOES.md` e `PLANEJAMENTO.md` antes de qualquer trabalho. Esta pasta é o hub
+do projeto (estratégia, planejamento, código e operações). Conversas não são memória: o que importa
+fica registrado nos arquivos.
 
-## Working with the owner
+## O negócio
 
-The owner does not program. Reply in Portuguese (pt-BR), in plain language, and explain what changed and why without jargon. `PLANEJAMENTO.md` is the living spec: it records every validated decision (✅), open question (🟡) and deferred item (⚪). Read the relevant section before changing behavior, and update it when a decision is made or a feature ships.
+- Comprar lotes em **leilões da Receita Federal (SLE)** e revender, principalmente no **Mercado Livre**.
+- Alvo: lotes de boa qualidade (volume razoável, itens homogêneos, bom estado, fácil revenda). Pode ser
+  pequena escala (ex.: 5 iPhones).
+- **Começar devagar:** 1 ou 2 arremates de teste antes de escalar ou montar estrutura.
+- Longo prazo: underwriting com IA, automação, gestão de estoque e anúncios no ML.
 
-## Running / testing
+## Estrutura societária
 
-There is no build, package manager, linter or test suite. Everything is plain HTML/JS with no dependencies.
+- **PML**: S.A. com CNAE de holding, **sem CNAE de comércio varejista**.
+- Plano: abrir uma **LTDA com CNAE correto** para operar, idealmente só depois dos testes.
+- Pendente: como fazer os arremates de teste (PML, PF ou LTDA) — ver `DECISOES.md`, itens em aberto.
 
-- **App:** open `PML-Leiloes.html` directly in the browser (file://). Reload after edits.
-- **Published site:** GitHub Pages serves `main` at https://luisgplopes412-coder.github.io/pml-leiloes/. The repo is public. `index.html` only redirects to `PML-Leiloes.html`, so keep that filename. Pushing to `main` updates the live site.
-- **Extension:** load `rfb-extension/` as an unpacked extension in Edge (`edge://extensions` → Developer mode → "Load unpacked"), then reload it there after edits.
-- To sanity-check JS syntax without a browser, extract the `<script>` block and run `node --check` on it.
+## Usuários
 
-## Architecture
+Pedro e o irmão (dono do repositório no GitHub). Nenhum dos dois programa: responder em português,
+em linguagem simples, explicando o que mudou e por quê, sem jargão. Começar simples, validar cada passo
+antes de construir o próximo.
 
-Two parts joined by a JSON file, not by any server:
+## Arquivos
 
-1. **`rfb-extension/`** (Manifest V3, popup only). `popup.js` calls the public RFB auction API (`https://www25.receita.fazenda.gov.br/sle-sociedade/api/`: `editais-disponiveis`, `edital/{edle}`, `lote/{edle}/{nr}`) with `credentials: "omit"` and limited concurrency (`pool`). It flattens the lots and downloads `rfb-lotes-<edle>.json` or `rfb-lotes-multi.json`. The API map and quirks are documented in PLANEJAMENTO.md §10. For example, `possuiImagens` is unreliable, so photos come from the lot detail call. Image URLs on `storagegw.estaleiro.serpro.gov.br` are public.
-2. **`PML-Leiloes.html`**: a single file (CSS + markup + one inline `<script>`) with two tabs that share nothing except helpers:
-   - **Apartamentos** (`#view-apto`): a pipeline of judicial-auction apartments. The state is an array `records`, kept in `localStorage["pml_leiloes_v1"]`. `calc(r)` holds the financial formulas (PLANEJAMENTO §4). The table is driven by the `COLS` definitions: sorting, filters and footer totals (`SUM_KEYS`) all come from it. Also includes comments per record and Export/Import as JSON.
-   - **Leilões RFB** (`#view-rfb`): screening of Receita Federal lots. The state is `rfbRecords`, kept in **IndexedDB** (`pml_leiloes_db`), because localStorage ran out of quota. `rfbInit` migrates the old `localStorage["pml_rfb_v1"]` data once. It has two views: a table (`RFB_COLS`/`rfbRender`) and a photo gallery (`gal*`), plus a lightbox (`lb*`), a deadline radar and `.ics` calendar export. `rfbImportLotes` consumes the extension's JSON. The record id is `rfb_<edle with / → _>_<nrAtribuido>`, so re-importing updates lots in place and keeps the user's `decisao`/`atratividade`.
-   - UI state (active tab, RFB view) is saved in `localStorage["pml_ui_v1"]`. Last-backup timestamps are in `localStorage["pml_backup_v1"]`.
-   - Shared UI helpers: `showToast(msg, undoFn)` shows a bottom notice with an optional "Desfazer". Prefer it over `confirm()` for reversible actions. `wireMenuEl(btn, menu)` and `closeMenus()` handle dropdown menus.
-   - The lot sheet (lightbox) autosaves through `lbAutoSave`. Its ←/→ navigation uses `lbState.list`, a snapshot taken when the sheet opens.
-   - RFB functions use the `rfb`/`gal`/`lb` prefixes. Unprefixed functions belong to the apartments tab.
+| Arquivo | O que é |
+|---|---|
+| `DECISOES.md` | Registro datado de decisões e questões em aberto. Atualizar ao fim de cada sessão relevante |
+| `PLANEJAMENTO.md` | Roadmap do negócio RFB e especificação técnica do app/extensão |
+| `IMOVEIS-JUDICIAIS.md` | Projeto anterior (pipeline de apartamentos em leilão judicial), hoje secundário |
+| `PML-Leiloes.html` | App (arquivo único). Aba 1: pipeline de imóveis. Aba 2: RFB (tabela, galeria de underwriting, radar de prazos, .ics) |
+| `index.html` | Só redireciona o site publicado para `PML-Leiloes.html`. Não renomear o app |
+| `rfb-extension/` | Extensão do Edge (unpacked): busca editais/lotes/fotos na API pública do SLE e gera JSON para importar no app |
+| `rfb-extension-recon/` | Extensão de recon, já cumpriu o papel. Pode ser removida |
 
-Constraints to preserve:
-- The DOM is built with `createElement`/`textContent`, never `innerHTML`. This was reviewed for XSS, so keep it that way, since imported data is untrusted. Links go through `safeHref`.
-- Changing a record's shape must stay compatible with data already saved in users' browsers and with older export files. There is no schema version.
-- The RFB attractiveness score is 1 = most attractive. Margin is computed over the amount invested.
+**Não mover/renomear `rfb-extension/`** sem avisar: a extensão está instalada no Edge apontando para essa pasta.
 
-`rfb-extension-recon/` was a one-time tool used to discover the API structure. Per PLANEJAMENTO §10 it is obsolete and can be removed.
+## GitHub e site publicado
+
+- Repositório: `https://github.com/luisgplopes412-coder/pml-leiloes` (**público**: tudo que for enviado
+  fica visível). Esta pasta é o clone local (no OneDrive) e continua sendo o hub.
+- O GitHub Pages publica a branch `main` em https://luisgplopes412-coder.github.io/pml-leiloes/.
+  Enviar para `main` atualiza o site.
+- Fluxo: `git pull` na `main` → criar branch → alterar → commit → push da branch → pull request para o
+  outro revisar. Não enviar direto para `main` sem combinar.
+- Fazer cópia da pasta antes de mudanças grandes no HTML.
+
+## Técnico
+
+Sem build, gerenciador de pacotes, linter ou testes. Tudo é HTML/JS puro, sem dependências.
+
+- **App:** abrir `PML-Leiloes.html` direto no navegador (file://). Recarregar após editar.
+- **Extensão:** carregar `rfb-extension/` como extensão descompactada no Edge (`edge://extensions` → Modo
+  de desenvolvedor → "Carregar sem pacote") e recarregar lá após editar.
+- Para checar a sintaxe do JS sem navegador: extrair o bloco `<script>` e rodar `node --check`.
+
+### Arquitetura
+
+Duas partes ligadas por um arquivo JSON, sem servidor:
+
+1. **`rfb-extension/`** (Manifest V3, só popup). `popup.js` chama a API pública do SLE com
+   `credentials: "omit"` e concorrência limitada (`pool`), achata os lotes e baixa `rfb-lotes-<edle>.json`
+   ou `rfb-lotes-multi.json`. Mapa da API e peculiaridades em `PLANEJAMENTO.md` §4 (ex.: `possuiImagens`
+   não é confiável, então as fotos vêm do detalhe do lote).
+   - API (sem login para consulta): `https://www25.receita.fazenda.gov.br/sle-sociedade/api/`
+     `GET editais-disponiveis` · `GET edital/{edle}` (lista de lotes) · `GET lote/{edle}/{nr}` (itens + imagens).
+   - `edle` = `unidade/numero/ano` (ex.: `800100/6/2026`). Fotos em `storagegw.estaleiro.serpro.gov.br` (públicas).
+   - Link do lote: `/sle-sociedade/portal/edital/{edle}/lote/{nr}`.
+2. **`PML-Leiloes.html`**: arquivo único (CSS + markup + um `<script>` inline) com duas abas que só
+   compartilham helpers:
+   - **Apartamentos** (`#view-apto`): estado no array `records`, em `localStorage["pml_leiloes_v1"]`.
+     `calc(r)` tem as fórmulas (`IMOVEIS-JUDICIAIS.md` §4). A tabela é guiada pelas definições `COLS`
+     (ordenação, filtros e totais do rodapé via `SUM_KEYS`). Comentários por registro e Exportar/Importar JSON.
+   - **Leilões RFB** (`#view-rfb`): estado em `rfbRecords`, no **IndexedDB** (`pml_leiloes_db`), porque o
+     localStorage estourou a cota. `rfbInit` migra uma vez o antigo `localStorage["pml_rfb_v1"]`. Duas
+     visões: tabela (`RFB_COLS`/`rfbRender`) e galeria (`gal*`), mais ficha/lightbox (`lb*`), radar de
+     prazos e `.ics`. `rfbImportLotes` lê o JSON da extensão. O id é `rfb_<edle com / → _>_<nrAtribuido>`,
+     então reimportar atualiza os lotes e preserva `decisao`/`atratividade`.
+   - Estado da interface (aba ativa, visão RFB) em `localStorage["pml_ui_v1"]`; datas do último backup em
+     `localStorage["pml_backup_v1"]`.
+   - Helpers comuns: `showToast(msg, undoFn)` mostra aviso no rodapé com "Desfazer" opcional (preferir a
+     `confirm()` em ações reversíveis). `wireMenuEl(btn, menu)` e `closeMenus()` cuidam dos menus.
+   - A ficha do lote salva sozinha via `lbAutoSave`. A navegação ←/→ usa `lbState.list`, uma foto da lista
+     tirada quando a ficha abre.
+   - Funções da RFB usam os prefixos `rfb`/`gal`/`lb`. Funções sem prefixo são da aba de apartamentos.
+
+### Restrições a preservar
+
+- O DOM é montado com `createElement`/`textContent`, nunca `innerHTML` (revisado contra XSS; dados
+  importados não são confiáveis). Links passam por `safeHref`.
+- Mudar o formato de um registro tem de continuar compatível com dados já salvos nos navegadores e com
+  arquivos exportados antigos. Não há versão de schema. Os dados do navegador não são essenciais, mas
+  não devem quebrar.
+- Nota de atratividade RFB: 1 = mais atrativo. Margem calculada sobre o valor investido.
+- Respeitar o portal: uso pessoal de dado público, sem carga excessiva.
